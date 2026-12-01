@@ -35,4 +35,19 @@ class Trie:
         An empty prefix returns every stored name.
         Time: O(P + K) where P = len(prefix), K = size of the matching subtree.
         """
-        raise NotImplementedError
+        node = self.root
+        for char in prefix.lower():
+            if char not in node["children"]:
+                return []
+            node = node["children"][char]
+
+        results = []
+
+        def collect(current):
+            for entry in current["entries"]:
+                results.append(entry)
+            for child in current["children"].values():
+                collect(child)
+
+        collect(node)
+        return results
