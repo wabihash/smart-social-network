@@ -19,7 +19,42 @@ def merge_sort(items, key):
 
     Time: O(n log n). Space: O(n).
     """
-    raise NotImplementedError
+    if len(items) <= 1:
+        return list(items)
+
+    mid = len(items) // 2
+    left = merge_sort(items[:mid], key)
+    right = merge_sort(items[mid:], key)
+
+    return merge(left, right, key)
+
+
+def merge(left, right, key):
+    """Merge two sorted lists into one sorted list."""
+    merged = []
+    i, j = 0, 0
+
+    while i < len(left) and j < len(right):
+        if key(left[i]) > key(right[j]):
+            merged.append(left[i])
+            i += 1
+        elif key(left[i]) < key(right[j]):
+            merged.append(right[j])
+            j += 1
+        else:
+            # Ties are broken by name in ascending alphabetical order
+            if left[i][1] <= right[j][1]:
+                merged.append(left[i])
+                i += 1
+            else:
+                merged.append(right[j])
+                j += 1
+
+    # Append any remaining items from either list
+    merged.extend(left[i:])
+    merged.extend(right[j:])
+
+    return merged
 
 
 def top_n(items, n):
@@ -28,4 +63,6 @@ def top_n(items, n):
     If n is larger than len(items), return all items. If n <= 0, return [].
     Time: O(n).
     """
-    raise NotImplementedError
+    if n <= 0:
+        return []
+    return items[:n]
