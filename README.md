@@ -60,10 +60,12 @@ data/             clean and dirty CSV data
 | `src/mutual.py` | Mariamawit |
 | `src/merge_sort.py` | Melat |
 | `src/trie.py` | Sabah |
-| `src/main.py` | Sara |
-| Integration (merging, end-to-end tests) | Wabi |
+| Integration tests (`tests/test_main.py`) | Sara |
+| Merging PRs, `PROGRESS.md` report | Wabi |
 
-Each owner also owns the matching `tests/test_<file>.py`.
+Each owner also owns the matching `tests/test_<file>.py`. `src/main.py` is already written and only changes if the team agrees.
+
+**Deadlines:** Kidus's PR by 5:30 PM (everyone else depends on the Graph). Everyone else's PR by 1:30 AM. Sara's PR goes last, after the others are merged.
 
 ## Complexity
 

@@ -1,4 +1,4 @@
-"""Integration tests for src/main.py (owners: Sara / integration: Wabi)."""
+"""Integration tests for src/main.py (owner: Sara)."""
 
 import io
 import unittest
