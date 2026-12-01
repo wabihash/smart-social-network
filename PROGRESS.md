@@ -11,8 +11,10 @@ Status values: `Not started` / `In progress` / `PR open` / `Merged`
 | mutual.py | Mariamawit | Not started | | | | |
 | merge_sort.py | Melat | Not started | | | | |
 | trie.py | Sabah | Not started | | | | |
-| main.py | Sara | Not started | | | | |
-| Integration | Wabi | Not started | | | | |
+| test_main.py (integration) | Sara | Not started | | | | |
+| Merging + report | Wabi | Not started | | | | |
+
+Deadlines: Kidus 5:30 PM · everyone else 1:30 AM · Sara last, after the others are merged.
 
 ## Blockers / questions
 
