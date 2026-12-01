@@ -65,7 +65,7 @@ data/             clean and dirty CSV data
 
 Each owner also owns the matching `tests/test_<file>.py`. `src/main.py` is already written and only changes if the team agrees.
 
-**Deadlines:** Kidus's PR by 5:30 PM (everyone else depends on the Graph). Everyone else's PR by 1:30 AM. Sara's PR goes last, after the others are merged.
+**Deadlines (LT):** Kidus's PR by 11:30 (everyone else depends on the Graph). Rebira, Milki, Mariamawit, Melat and Sabah open their PRs between 11:30 and 1:30. Sara opens hers after 1:30, once the others are merged.
 
 ## Complexity
 
