@@ -14,7 +14,7 @@ Status values: `Not started` / `In progress` / `PR open` / `Merged`
 | test_main.py (integration) | Sara | Not started | | | | |
 | Merging + report | Wabi | Not started | | | | |
 
-Deadlines: Kidus 5:30 PM · everyone else 1:30 AM · Sara last, after the others are merged.
+Deadlines (LT): Kidus by 11:30 · Rebira, Milki, Mariamawit, Melat, Sabah between 11:30 and 1:30 · Sara after 1:30, once the others are merged.
 
 ## Blockers / questions
 
