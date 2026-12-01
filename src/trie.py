@@ -12,7 +12,7 @@ class Trie:
 
     def __init__(self):
         """Create an empty trie."""
-        raise NotImplementedError
+        self.root = {"children": {}, "entries": []}
 
     def insert(self, name, user_id):
         """Insert a name with its user id.
@@ -20,7 +20,12 @@ class Trie:
         Two users may share the same name; both must be findable.
         Time: O(L) where L = len(name).
         """
-        raise NotImplementedError
+        node = self.root
+        for char in name.lower():
+            if char not in node["children"]:
+                node["children"][char] = {"children": {}, "entries": []}
+            node = node["children"][char]
+        node["entries"].append((name, user_id))
 
     def starts_with(self, prefix):
         """Return all (name, user_id) tuples whose name starts with prefix.
