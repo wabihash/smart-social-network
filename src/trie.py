@@ -1,6 +1,11 @@
 """Prefix tree for case-insensitive name search.
 
 Owner: Sabah
+
+Implements a trie that stores user names (case-insensitive internally)
+with their user ids. Duplicate names are supported — both entries are
+returned. Results from starts_with are sorted alphabetically by the
+lower-cased name using a hand-written insertion sort (no built-in sort).
 """
 
 
