@@ -50,4 +50,15 @@ class Trie:
                 collect(child)
 
         collect(node)
+
+        # Sort alphabetically by lower-cased name without sorted()/.sort().
+        for i in range(1, len(results)):
+            key = results[i]
+            key_lower = key[0].lower()
+            j = i - 1
+            while j >= 0 and results[j][0].lower() > key_lower:
+                results[j + 1] = results[j]
+                j -= 1
+            results[j + 1] = key
+
         return results
