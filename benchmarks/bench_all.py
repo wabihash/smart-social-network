@@ -1,12 +1,18 @@
 """Phase 3 timing measurements for the Smart Social Network."""
 
+import csv
 import time
+from pathlib import Path
 
 from src.bfs import bfs_depth2
 from src.graph import Graph
 from src.merge_sort import merge_sort
 from src.mutual import count_mutuals
 from src.trie import Trie
+
+BENCHMARK_SIZES = (100, 1000, 5000)
+RESULTS_PATH = Path(__file__).with_name("results.csv")
+CSV_COLUMNS = ("operation", "n", "median_ms")
 
 
 def _milliseconds(start):
@@ -62,36 +68,39 @@ def benchmark_trie(size):
     return _milliseconds(start)
 
 
+def bench_size(size):
+    graph = make_network(size)
+    return {
+        "Graph build": benchmark_graph_build(size),
+        "BFS depth-2": benchmark_bfs(graph, size),
+        "Mutual counts": benchmark_mutuals(graph, size),
+        "Merge sort": benchmark_merge_sort(size),
+        "Trie build/search": benchmark_trie(size),
+    }
+
+
 def main():
-    sizes = (100, 1000, 5000)
     print(
         f"{'Operation':<20} {'Size':>8} "
         f"{'Time (ms)':>12}"
     )
     print("-" * 42)
 
-    for size in sizes:
-        graph = make_network(size)
-        print(
-            f"{'Graph build':<20} {size:>8} "
-            f"{benchmark_graph_build(size):>12.3f}"
+    with RESULTS_PATH.open("w", newline="", encoding="utf-8") as csv_file:
+        writer = csv.DictWriter(
+            csv_file,
+            fieldnames=CSV_COLUMNS,
+            lineterminator="\n",
         )
-        print(
-            f"{'BFS depth-2':<20} {size:>8} "
-            f"{benchmark_bfs(graph, size):>12.3f}"
-        )
-        print(
-            f"{'Mutual counts':<20} {size:>8} "
-            f"{benchmark_mutuals(graph, size):>12.3f}"
-        )
-        print(
-            f"{'Merge sort':<20} {size:>8} "
-            f"{benchmark_merge_sort(size):>12.3f}"
-        )
-        print(
-            f"{'Trie build/search':<20} {size:>8} "
-            f"{benchmark_trie(size):>12.3f}"
-        )
+        writer.writeheader()
+        for size in BENCHMARK_SIZES:
+            for operation, elapsed_ms in bench_size(size).items():
+                print(f"{operation:<20} {size:>8} {elapsed_ms:>12.3f}")
+                writer.writerow({
+                    "operation": operation,
+                    "n": size,
+                    "median_ms": elapsed_ms,
+                })
 
 
 if __name__ == "__main__":
