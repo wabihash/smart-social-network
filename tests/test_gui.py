@@ -1,87 +1,70 @@
-"""Tests for the Tkinter GUI module."""
+"""Tests for the GUI's data helpers (no window needed) and a window smoke test (skipped without Tkinter)."""
 
-import os
-import tempfile
 import unittest
-from unittest.mock import patch
 
-try:
-    import tkinter as tk
-    import tkinter as _tk
-    CAN_CREATE_WINDOW = True
-    try:
-        _window = tk.Tk()
-        _window.destroy()
-    except tk.TclError:
-        CAN_CREATE_WINDOW = False
-except (ImportError, AttributeError):
-    CAN_CREATE_WINDOW = False
-
-from src import gui
+from src.gui import load_all, recommendations_for, search_names
 
 
-class TestGui(unittest.TestCase):
-    def test_gui_module_exposes_run_gui(self):
-        self.assertTrue(callable(gui.run_gui))
+class TestLoadAll(unittest.TestCase):
+    def test_clean_data_loads_five_users(self):
+        users, graph, trie, reports = load_all()
+        self.assertEqual(len(users), 5)
+        self.assertEqual(graph.name_of(1), "Abel Tadesse")
+        self.assertEqual(len(reports), 2)
 
-    def test_load_network_uses_project_data_by_default(self):
-        users, friendships, graph, trie = gui.load_network()
-        self.assertGreater(len(users), 0)
-        self.assertGreater(len(friendships), 0)
-        self.assertTrue(graph.has_user(1))
-        self.assertEqual(trie.starts_with("Ab")[0][1], 1)
+    def test_dirty_data_reports_skipped_rows(self):
+        users, _graph, _trie, reports = load_all(dirty=True)
+        self.assertEqual(len(users), 5)
+        self.assertEqual(len(reports[1]["skipped"]), 5)
 
-    def test_load_network_accepts_custom_paths(self):
-        with tempfile.TemporaryDirectory() as directory:
-            users_path = os.path.join(directory, "users.csv")
-            friendships_path = os.path.join(directory, "friendships.csv")
-            with open(users_path, "w", encoding="utf-8") as handle:
-                handle.write("id,name\n1,A\n2,B\n")
-            with open(friendships_path, "w", encoding="utf-8") as handle:
-                handle.write("id_a,id_b\n1,2\n")
-            users, friendships, graph, trie = gui.load_network(
-                users_path, friendships_path
-            )
-        self.assertEqual(users, {1: "A", 2: "B"})
-        self.assertEqual(friendships, [(1, 2)])
-        self.assertTrue(graph.are_friends(1, 2))
-        self.assertEqual(trie.starts_with("A"), [("A", 1)])
 
-    def test_load_network_handles_missing_friendship_file(self):
-        with tempfile.TemporaryDirectory() as directory:
-            users_path = os.path.join(directory, "users.csv")
-            friendships_path = os.path.join(directory, "missing.csv")
-            with open(users_path, "w", encoding="utf-8") as handle:
-                handle.write("id,name\n1,A\n")
-            with self.assertRaises(FileNotFoundError):
-                gui.load_network(users_path, friendships_path)
+class TestRecommendationsFor(unittest.TestCase):
+    def test_abel_gets_selam_then_dawit(self):
+        _users, graph, _trie, _reports = load_all()
+        rows = recommendations_for(graph, 1)
+        self.assertEqual(rows[0], (1, "Selam Bekele", 2, "Ruth Kebede, Liya Daniel"))
+        self.assertEqual(rows[1], (2, "Dawit Alemu", 1, "Ruth Kebede"))
 
-    @unittest.skipUnless(CAN_CREATE_WINDOW, "Tkinter display unavailable")
-    def test_run_gui_creates_window(self):
-        root = gui.run_gui(start_mainloop=False)
+    def test_user_with_no_candidates_gets_empty_list(self):
+        _users, graph, _trie, _reports = load_all()
+        self.assertEqual(recommendations_for(graph, 99), [])
+
+
+class TestSearchNames(unittest.TestCase):
+    def test_prefix_finds_abel(self):
+        _users, _graph, trie, _reports = load_all()
+        self.assertEqual(search_names(trie, "Ab"), [("Abel Tadesse", 1)])
+
+    def test_search_ignores_case(self):
+        _users, _graph, trie, _reports = load_all()
+        self.assertEqual(search_names(trie, "ab"), [("Abel Tadesse", 1)])
+
+    def test_unknown_prefix_gives_empty_list(self):
+        _users, _graph, trie, _reports = load_all()
+        self.assertEqual(search_names(trie, "Zz"), [])
+
+
+class TestWindowSmoke(unittest.TestCase):
+    def test_window_opens_and_closes(self):
         try:
-            self.assertEqual(root.title(), "Smart Social Network")
+            import tkinter
+        except ImportError:
+            self.skipTest("Tkinter is not installed")
+        from src import gui
+
+        original_mainloop = tkinter.Tk.mainloop
+
+        def close_immediately(self, *args, **kwargs):
+            self.update()
+            self.destroy()
+
+        tkinter.Tk.mainloop = close_immediately
+        try:
+            gui.run_gui()
+        except tkinter.TclError:
+            self.skipTest("no display available")
         finally:
-            root.destroy()
-
-    def test_run_gui_reports_missing_tkinter(self):
-        with patch.object(gui, "tk", None):
-            with self.assertRaisesRegex(RuntimeError, "Tkinter is not available"):
-                gui.run_gui()
-
-    def test_gui_does_not_modify_core_modules(self):
-        from src import bfs, graph, loader, main, merge_sort, mutual, queue, trie
-        self.assertTrue(callable(graph.Graph))
-        self.assertTrue(callable(bfs.bfs_depth2))
-        self.assertTrue(callable(loader.load_users))
-        self.assertTrue(callable(main.recommend))
-        self.assertTrue(callable(merge_sort.merge_sort))
-        self.assertTrue(callable(mutual.count_mutuals))
-        self.assertTrue(callable(queue.Queue))
-        self.assertTrue(callable(trie.Trie))
-
-    def test_gui_is_in_src_package(self):
-        self.assertEqual(gui.__name__, "src.gui")
+            tkinter.Tk.mainloop = original_mainloop
 
 
 if __name__ == "__main__":
