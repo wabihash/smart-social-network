@@ -1,134 +1,119 @@
-"""Tkinter graphical interface for the Smart Social Network."""
+"""Tkinter window for the recommender: pick a user, see suggestions, search names.
+
+Owner: Sara (recommendation screen), Sabah (name search)
+
+Run from the project root:
+    python -m src.gui              # clean data
+    python -m src.gui --dirty      # dirty test data
+
+The data and logic live in plain functions so they can be tested without a window.
+Tkinter is imported only inside run_gui(), so the test suite runs without it.
+"""
 
 import os
+import sys
 
-try:
-    import tkinter as tk
-    from tkinter import messagebox, ttk
-except ImportError:
-    tk = None
-    messagebox = None
-    ttk = None
-
-from src.bfs import bfs_depth2
-from src.graph import Graph
+from src.main import DATA_DIR, TOP_N, build_graph, build_trie, recommend
 from src.loader import load_friendships, load_users
-from src.main import build_graph, build_trie, recommend
 
 
-DATA_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "data",
-)
+def load_all(dirty=False, data_dir=DATA_DIR):
+    """Load and clean the CSV files, then build the graph and trie.
 
-
-def load_network(users_path=None, friendships_path=None):
-    """Load a clean network and return users, friendships, graph, and trie."""
-    users_path = users_path or os.path.join(DATA_DIR, "users.csv")
-    friendships_path = friendships_path or os.path.join(
-        DATA_DIR, "friendships.csv"
+    Returns (users, graph, trie, reports) where reports is a list of loader reports.
+    """
+    prefix = "dirty_" if dirty else ""
+    users, user_report = load_users(os.path.join(data_dir, prefix + "users.csv"))
+    friendships, friend_report = load_friendships(
+        os.path.join(data_dir, prefix + "friendships.csv"), users
     )
-    users, _ = load_users(users_path)
-    friendships, _ = load_friendships(friendships_path, users)
-    return users, friendships, build_graph(users, friendships), build_trie(users)
+    graph = build_graph(users, friendships)
+    trie = build_trie(users)
+    return users, graph, trie, [user_report, friend_report]
 
 
-def run_gui(users_path=None, friendships_path=None, start_mainloop=True):
-    """Create and run the Smart Social Network Tkinter window."""
-    if tk is None:
-        raise RuntimeError("Tkinter is not available")
+def recommendations_for(graph, user_id, n=TOP_N):
+    """Return a list of display rows: (rank, name, mutual_count, shared_names)."""
+    rows = []
+    for rank, (cid, name, count, shared) in enumerate(recommend(graph, user_id, n), start=1):
+        shared_names = ", ".join(graph.name_of(s) for s in shared)
+        rows.append((rank, name, count, shared_names))
+    return rows
 
-    users, friendships, graph, trie = load_network(
-        users_path=users_path,
-        friendships_path=friendships_path,
-    )
+
+def search_names(trie, prefix):
+    """Return (name, id) pairs whose names start with prefix, A to Z. Empty prefix gives all."""
+    return trie.starts_with(prefix)
+
+
+def run_gui(dirty=False):
+    """Open the window. Needs a display and Tkinter."""
+    import tkinter as tk
+    from tkinter import ttk
+
+    users, graph, trie, _reports = load_all(dirty=dirty)
+    user_ids = sorted(users)
+    labels = [f"{users[uid]} (id {uid})" for uid in user_ids]
+
     root = tk.Tk()
     root.title("Smart Social Network")
-    root.geometry("720x520")
+    root.geometry("560x420")
 
-    frame = ttk.Frame(root, padding=12)
-    frame.pack(fill="both", expand=True)
+    top = ttk.Frame(root, padding=10)
+    top.pack(fill="x")
+    ttk.Label(top, text="User:").pack(side="left")
+    user_box = ttk.Combobox(top, values=labels, state="readonly", width=34)
+    if user_ids:
+        user_box.current(0)
+    user_box.pack(side="left", padx=6)
 
-    user_label = ttk.Label(frame, text="User ID:")
-    user_label.grid(row=0, column=0, sticky="w")
-    user_entry = ttk.Entry(frame, width=12)
-    user_entry.insert(0, "1")
-    user_entry.grid(row=0, column=1, sticky="w", padx=(8, 16))
+    rec_frame = ttk.LabelFrame(root, text="Recommendations", padding=10)
+    rec_frame.pack(fill="both", expand=True, padx=10)
+    rec_list = tk.Listbox(rec_frame, height=8)
+    rec_list.pack(fill="both", expand=True)
 
-    prefix_label = ttk.Label(frame, text="Name prefix:")
-    prefix_label.grid(row=0, column=2, sticky="w")
-    prefix_entry = ttk.Entry(frame, width=24)
-    prefix_entry.grid(row=0, column=3, sticky="w", padx=(8, 16))
+    search_frame = ttk.LabelFrame(root, text="Search by name", padding=10)
+    search_frame.pack(fill="both", expand=True, padx=10, pady=(8, 10))
+    query = tk.StringVar()
+    entry = ttk.Entry(search_frame, textvariable=query)
+    entry.pack(fill="x")
+    match_list = tk.Listbox(search_frame, height=6)
+    match_list.pack(fill="both", expand=True, pady=(6, 0))
 
-    recommendations = tk.Text(frame, width=55, height=12, state="disabled")
-    recommendations.grid(row=2, column=0, columnspan=4, sticky="nsew", pady=(12, 8))
-    search_results = tk.Text(frame, width=55, height=7, state="disabled")
-    search_results.grid(row=3, column=0, columnspan=4, sticky="nsew")
+    def selected_user_id():
+        index = user_box.current()
+        return user_ids[index] if index >= 0 else None
 
-    def set_text(widget, text):
-        widget.configure(state="normal")
-        widget.delete("1.0", "end")
-        widget.insert("1.0", text)
-        widget.configure(state="disabled")
-
-    def show_recommendations():
-        text = user_entry.get().strip()
-        try:
-            user_id = int(text)
-        except ValueError:
-            set_text(recommendations, "Please enter a valid integer user ID.")
+    def show_recommendations(_event=None):
+        rec_list.delete(0, "end")
+        uid = selected_user_id()
+        if uid is None:
             return
-        if not graph.has_user(user_id):
-            set_text(recommendations, "User ID not found.")
-            return
+        rows = recommendations_for(graph, uid)
+        if not rows:
+            rec_list.insert("end", "(no suggestions)")
+        for rank, name, count, shared in rows:
+            rec_list.insert("end", f"{rank}. {name} - {count} mutual: {shared}")
 
-        lines = [
-            "Recommendations for "
-            f"{graph.name_of(user_id)} (id {user_id}):"
-        ]
-        recs = recommend(graph, user_id)
-        if not recs:
-            lines.append("(none)")
-        for rank, (candidate_id, name, count, shared) in enumerate(recs, 1):
-            shared_names = ", ".join(
-                graph.name_of(friend_id) for friend_id in shared
-            )
-            lines.append(
-                f"{rank}. {name} (id {candidate_id}) - "
-                f"{count} mutual: {shared_names}"
-            )
-        set_text(recommendations, "\n".join(lines))
-
-    def show_search():
-        prefix = prefix_entry.get()
-        matches = trie.starts_with(prefix)
+    def show_matches(*_args):
+        match_list.delete(0, "end")
+        matches = search_names(trie, query.get().strip())
         if not matches:
-            set_text(search_results, "(no matches)")
-            return
-        set_text(
-            search_results,
-            "\n".join(
-                f"{name} (id {user_id})" for name, user_id in matches
-            ),
-        )
+            match_list.insert("end", "(no matches)")
+        for name, uid in matches:
+            match_list.insert("end", f"{name} (id {uid})")
 
-    recommend_button = ttk.Button(
-        frame, text="Recommend", command=show_recommendations
-    )
-    recommend_button.grid(row=1, column=0, sticky="w", pady=(8, 0))
-    search_button = ttk.Button(frame, text="Search", command=show_search)
-    search_button.grid(row=1, column=1, sticky="w", pady=(8, 0))
-
-    frame.rowconfigure(2, weight=1)
-    frame.rowconfigure(3, weight=1)
-    frame.columnconfigure(3, weight=1)
-
+    user_box.bind("<<ComboboxSelected>>", show_recommendations)
+    query.trace_add("write", show_matches)
     show_recommendations()
-    show_search()
-    if start_mainloop:
-        root.mainloop()
-    return root
+    show_matches()
+    root.mainloop()
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    run_gui(dirty="--dirty" in argv)
 
 
 if __name__ == "__main__":
-    run_gui()
+    main()
