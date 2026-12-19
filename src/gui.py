@@ -17,11 +17,21 @@ from src.main import DATA_DIR, TOP_N, build_graph, build_trie, recommend
 from src.loader import load_friendships, load_users
 
 
-def load_all(dirty=False, data_dir=DATA_DIR):
-    """Load and clean the CSV files, then build the graph and trie.
+def load_all(dirty=False, data_dir=DATA_DIR, source="csv"):
+    """Load network data from CSV (default, for existing tests) or Neon.
 
-    Returns (users, graph, trie, reports) where reports is a list of loader reports.
+    Returns (users, graph, trie, reports). Database mode returns an empty
+    reports list because PostgreSQL already stores validated records.
     """
+    if source == "database":
+        from src.database import load_network_from_database
+        users, friendships = load_network_from_database()
+        graph = build_graph(users, friendships)
+        trie = build_trie(users)
+        return users, graph, trie, []
+    if source != "csv":
+        raise ValueError("source must be 'csv' or 'database'")
+
     prefix = "dirty_" if dirty else ""
     users, user_report = load_users(os.path.join(data_dir, prefix + "users.csv"))
     friendships, friend_report = load_friendships(
@@ -46,12 +56,12 @@ def search_names(trie, prefix):
     return trie.starts_with(prefix)
 
 
-def run_gui(dirty=False):
-    """Open the window. Needs a display and Tkinter."""
+def run_gui(dirty=False, source="csv"):
+    """Open the window. Use source="database" to display live Neon data."""
     import tkinter as tk
     from tkinter import ttk
 
-    users, graph, trie, _reports = load_all(dirty=dirty)
+    users, graph, trie, _reports = load_all(dirty=dirty, source=source)
     user_ids = sorted(users)
     labels = [f"{users[uid]} (id {uid})" for uid in user_ids]
 
