@@ -2,12 +2,18 @@
 
 import io
 import unittest
+from unittest.mock import patch
 from contextlib import redirect_stdout
 
 from src import main
 
 
 class TestMain(unittest.TestCase):
+
+    def test_run_gui_passes_database_source(self):
+        with patch("src.gui.run_gui") as gui_runner:
+            main.run_gui()
+        gui_runner.assert_called_once_with(source="database")
 
     # Test 1: Abel gets the correct recommendations in the correct order.
     def test_recommendations_for_abel(self):
