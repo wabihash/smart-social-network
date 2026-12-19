@@ -129,15 +129,40 @@ def _show_database_status(db):
         print("Details:", status["error"])
 
 
+def _paged_display(label, fetch_page, total, render, page_size=50):
+    """Display a bounded page at a time; never dump an entire large table."""
+    total_rows = total()
+    if total_rows == 0:
+        print(f"No {label} found.")
+        return
+    pages = (total_rows + page_size - 1) // page_size
+    page = 1
+    while True:
+        rows = fetch_page(page_size, (page - 1) * page_size)
+        print(f"\n{label.title()} — page {page}/{pages} ({total_rows} total)")
+        for row in rows:
+            render(row)
+        if pages == 1:
+            return
+        requested = _read_int("Page number (0 to return): ")
+        if requested is None:
+            continue
+        if requested == 0:
+            return
+        if 1 <= requested <= pages:
+            page = requested
+        else:
+            print(f"Choose a page from 1 to {pages}, or 0 to return.")
+
+
 def _users_menu(db):
     while True:
-        print("\nUSER MANAGEMENT\n1. List users\n2. Get user\n3. Insert user\n4. Update user\n5. Delete user\n0. Back")
+        print("\nUSER MANAGEMENT\n1. List users (paginated)\n2. Get user\n3. Insert user\n4. Update user\n5. Delete user\n6. Search users by name prefix\n0. Back")
         choice = input("Choose: ").strip()
         try:
             if choice == "1":
-                for user in db.list_users(limit=100, offset=0):
-                    print(f"{user['id']}: {user['name']}")
-                print(f"Total users: {db.count_users()}")
+                _paged_display("users", db.list_users, db.count_users,
+                               lambda u: print(f"{u['id']}: {u['name']}"))
             elif choice == "2":
                 uid = _read_int("User ID: ")
                 if uid is not None:
@@ -154,6 +179,12 @@ def _users_menu(db):
                 uid = _read_int("User ID to delete: ")
                 if uid is not None:
                     print("Deleted (friendships cascade)." if db.delete_user(uid) else "User not found.")
+            elif choice == "6":
+                prefix = input("Name prefix: ").strip()
+                _paged_display(f"users matching {prefix!r}",
+                               lambda limit, offset: db.search_users_by_prefix(prefix, limit, offset),
+                               lambda: db.count_users_by_prefix(prefix),
+                               lambda u: print(f"{u['id']}: {u['name']}"))
             elif choice == "0":
                 return
             else:
@@ -165,13 +196,12 @@ def _users_menu(db):
 
 def _friendships_menu(db):
     while True:
-        print("\nFRIENDSHIP MANAGEMENT\n1. List friendships\n2. Add friendship\n3. Remove friendship\n4. List a user's friends\n0. Back")
+        print("\nFRIENDSHIP MANAGEMENT\n1. List friendships (paginated)\n2. Add friendship\n3. Remove friendship\n4. List a user's friends (paginated)\n5. Count a user's friends\n6. Check whether two users are friends\n7. Find mutual friends\n0. Back")
         choice = input("Choose: ").strip()
         try:
             if choice == "1":
-                for a, b in db.list_friendships():
-                    print(f"{a} <-> {b}")
-                print(f"Total friendships: {db.count_friendships()}")
+                _paged_display("friendships", db.list_friendships, db.count_friendships,
+                               lambda pair: print(f"{pair[0]} <-> {pair[1]}"))
             elif choice in {"2", "3"}:
                 a = _read_int("First user ID: ")
                 b = _read_int("Second user ID: ")
@@ -181,8 +211,30 @@ def _friendships_menu(db):
             elif choice == "4":
                 uid = _read_int("User ID: ")
                 if uid is not None:
-                    for user in db.list_friends(uid, limit=100, offset=0):
-                        print(f"{user['id']}: {user['name']}")
+                    _paged_display(f"friends of user {uid}",
+                                   lambda limit, offset: db.list_friends(uid, limit, offset),
+                                   lambda: db.count_friends(uid),
+                                   lambda u: print(f"{u['id']}: {u['name']}"))
+            elif choice == "5":
+                uid = _read_int("User ID: ")
+                if uid is not None:
+                    print(f"Friend count: {db.count_friends(uid)}")
+            elif choice in {"6", "7"}:
+                a = _read_int("First user ID: ")
+                b = _read_int("Second user ID: ")
+                if a is not None and b is not None:
+                    if choice == "6":
+                        print("They are friends." if db.are_friends(a, b) else "They are not friends.")
+                    else:
+                        mutuals = db.get_mutual_friends(a, b)
+                        if mutuals is None:
+                            print("One or both users were not found.")
+                        elif not mutuals:
+                            print("No mutual friends.")
+                        else:
+                            print("Mutual friends:")
+                            for user in mutuals:
+                                print(f"{user['id']}: {user['name']}")
             elif choice == "0":
                 return
             else:
@@ -197,10 +249,11 @@ def _recommendations_menu(db):
     if uid is None:
         return
     try:
-        users, graph, _trie = load_database_structures()
+        users, edges = db.load_two_hop_network(uid)
         if uid not in users:
             print("User not found.")
             return
+        graph = build_graph(users, edges)
         rows = recommend(graph, uid, TOP_N)
         if not rows:
             print("No recommendations found.")
