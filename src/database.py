@@ -329,16 +329,17 @@ def remove_friendship(user_a: int, user_b: int) -> bool:
     return deleted
 
 
-def list_friendships() -> list[tuple[int, int]]:
-    """Return every undirected friendship pair in canonical ID order."""
+def list_friendships(limit: int = 50, offset: int = 0) -> list[tuple[int, int]]:
+    """Return one page of undirected friendship pairs in canonical ID order."""
+    _check_paging(limit, offset)
     with _connect() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT user_id_1, user_id_2 FROM public.friendships "
-                "ORDER BY user_id_1, user_id_2"
+                "ORDER BY user_id_1, user_id_2 LIMIT %s OFFSET %s",
+                (limit, offset),
             )
-            rows = cur.fetchall()
-    return rows
+            return cur.fetchall()
 
 
 # ---------------------------------------------------------------------------
