@@ -35,7 +35,7 @@ python -m src.main
 The launcher offers:
 
 1. **GUI (Neon):** Opens the Tkinter recommendation and prefix-search interface using records loaded from Neon.
-2. **Terminal database menu (Neon):** User management, friendship management, recommendations, network analytics, CSV import/export, and connection status.
+2. **Terminal database menu (Neon):** User CRUD, paginated user/friendship browsing, prefix search, add/remove friendships, friend counts, friendship checks, mutual friends, recommendations, network analytics, CSV import/export, and connection status.
 3. **CSV demonstration:** Runs the original clean CSV example.
 4. **Dirty CSV demonstration:** Runs the original dirty-data cleaning example.
 
@@ -56,7 +56,7 @@ The GUI and terminal menu both use the same Neon database. The GUI loads the cur
 python -m unittest discover -s tests -t .
 ```
 
-The normal unit tests use CSV fixtures and do not require a Neon connection. Any live database integration tests should use a separate test database/branch, never production data.
+The unit tests use CSV fixtures and mocked database connections, so they do not require a Neon connection. Any live database integration tests should use a separate test database/branch, never production data.
 
 ## Architecture
 
