@@ -9,15 +9,15 @@ npm install
 npm run dev
 ```
 
-Use the screen strip at the bottom to preview each assigned screen. The sign-up and log-in forms lead to the home screen. Suggestions can be added or dismissed, names can be searched, profiles can be opened, requests can be accepted or declined, and notifications can be marked read.
+Use the screen strip at the bottom to preview each assigned screen. The sign-up and log-in forms lead to the home screen. Suggestions are ranked by mutual friends; adding sends a local friend request, and dismissing hides the suggestion. The friends screen supports adding and removing connections. Requests can be accepted or declined, and notifications can be marked read.
 
 | Screen | View |
 | --- | --- |
-| 01 | Sign up |
-| 02 | Log in |
-| 03 | Home and friend suggestions |
-| 04 | Discover and search |
-| 05 | Member profile |
+| 01 | Welcome |
+| 02 | Sign up |
+| 03 | Log in |
+| 04 | Suggestions as cards |
+| 05 | Suggestions ranked by mutual friends |
 | 09 | Friends |
 | 10 | Friend requests |
 | 11 | Notifications |
