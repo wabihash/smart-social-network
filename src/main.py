@@ -1,14 +1,10 @@
 """Application entry point for the Smart Social Network.
 
 Run from the project root:
-    python -m src.main          # launcher: GUI or Neon terminal menu
-    python -m src.main --gui    # open the GUI using Neon data
-    python -m src.main --menu   # open the Neon terminal menu
+    python -m src.main          # open the application launcher
+    python -m src.main --menu   # open the Neon terminal database menu
     python -m src.main --demo   # run the original CSV demonstration
     python -m src.main --dirty  # run the original dirty-CSV demonstration
-
-The public build_graph/build_trie/recommend helpers remain available for the
-existing GUI and tests. The GUI is imported lazily so headless CLI use works.
 """
 
 import os
@@ -341,34 +337,21 @@ def run_database_menu():
             print("Invalid choice.")
 
 
-def run_gui():
-    """Launch the Tkinter GUI, populated from Neon rather than CSV."""
-    from src.gui import run_gui as launch_gui
-    launch_gui(source="database")
-
-
 def launcher():
-    """Offer both front ends without importing Tkinter until requested."""
+    """Offer the terminal database menu and CSV demonstrations."""
     while True:
         print("\n========== SMART SOCIAL NETWORK ==========")
-        print("1. OPEN GRAPHICAL INTERFACE (GUI - Neon)")
-        print("2. OPEN TERMINAL DATABASE MENU (Neon)")
-        print("3. RUN CSV DEMONSTRATION")
-        print("4. RUN DIRTY CSV DEMONSTRATION")
+        print("1. OPEN TERMINAL DATABASE MENU (Neon)")
+        print("2. RUN CSV DEMONSTRATION")
+        print("3. RUN DIRTY CSV DEMONSTRATION")
         print("0. EXIT")
         choice = input("Choose an option: ").strip()
         if choice == "1":
-            try:
-                run_gui()
-            except Exception as exc:
-                print(f"Could not open GUI: {exc}")
-                _pause()
-        elif choice == "2":
             run_database_menu()
-        elif choice == "3":
+        elif choice == "2":
             run_csv_demo(dirty=False)
             _pause()
-        elif choice == "4":
+        elif choice == "3":
             run_csv_demo(dirty=True)
             _pause()
         elif choice == "0":
@@ -386,16 +369,14 @@ def main(argv=None):
         if not argv:
             launcher()
             return
-    if "--gui" in argv:
-        run_gui()
-    elif "--menu" in argv:
+    if "--menu" in argv:
         run_database_menu()
     elif "--dirty" in argv:
         run_csv_demo(dirty=True)
     elif "--demo" in argv or not argv:
         run_csv_demo(dirty=False)
     elif "--help" in argv or "-h" in argv:
-        print("Usage: python -m src.main [--gui | --menu | --demo | --dirty]")
+        print("Usage: python -m src.main [--menu | --demo | --dirty]")
     else:
         print("Unknown option. Use --help for usage.")
 
