@@ -2,23 +2,7 @@
 
 All 9 PRs are merged into `main`. Tagged as `phase-2`.
 
-<<<<<<< HEAD
-| Module | Owner | Status | Branch | PR | Tests passing | Notes |
-|---|---|---|---|---|---|---|
-| graph.py | Kidus | Not started | | | | |
-| loader.py | Rebira | Not started | | | | |
-| queue.py | Milki | Not started | | | | |
-| bfs.py | Milki | Not started | | | | |
-| mutual.py | Mariamawit | Not started | | | | |
-| merge_sort.py | Melat | Not started | | | | |
-| trie.py | Sabah | Not started | | | | |
-| test_main.py (integration) | Sara | Not started | | | | |
-| Merging + report | Wabi | Not started | | | | |
-
-Deadlines (LT): Kidus by 11:30 · Rebira, Milki, Mariamawit, Melat, Sabah between 11:30 and 1:30 · Sara after 1:30, once the others are merged.
-=======
 ## Completed features
->>>>>>> e26545e00d4274cddd2fc10bcdd24e2214bfb5e7
 
 | Component | Owner | Status | Time complexity |
 |---|---|---|---|
