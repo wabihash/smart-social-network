@@ -20,3 +20,6 @@ Thumbs.db
 # Local secrets / settings
 .env
 .claude/settings.local.json
+
+# Demo output backups (not committed)
+demo_outputs/
