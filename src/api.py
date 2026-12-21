@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException, Query, Path
 from fastapi.middleware.cors import CORSMiddleware
 from src import database
+from src.loader import load_network
 
 app = FastAPI(
     title="Smart Social Network API",
@@ -117,6 +118,30 @@ def get_user_friends(
         }
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+# --- Screen 16: cleaning report -------------------------------------------
+
+def _report_json(report):
+    return {
+        "loaded": report["loaded"],
+        "skipped": [
+            {"line": line, "reason": reason}
+            for line, reason in report["skipped"]
+        ],
+    }
+
+
+@app.get("/cleaning-report")
+def cleaning_report():
+    try:
+        _, _, user_report, friendship_report = load_network(dirty=True)
+
+        return {
+            "users": _report_json(user_report),
+            "friendships": _report_json(friendship_report),
+        }
+    except (ValueError, RuntimeError) as error:
+        raise HTTPException(status_code=500, detail=str(error))
+
 
 # Why a user is suggested: connection path + shared friends
 @app.get("/why-suggested")
@@ -134,7 +159,6 @@ def get_why_suggested(
 
         shared = database.get_mutual_friends(user_id, candidate_id) or []
 
-        # Path: you -> any shared friend -> candidate (candidates are depth 2)
         path = [user_id]
         path_names = [user["name"]]
         if shared:
@@ -155,6 +179,8 @@ def get_why_suggested(
         raise
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+
+
 # Dismissed suggestions for a user
 @app.get("/dismissed")
 def get_dismissed(user_id: int = Query(gt=0)):

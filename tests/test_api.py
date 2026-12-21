@@ -108,6 +108,49 @@ class TestAPI(unittest.TestCase):
 
         self.assertEqual(response.status_code, 422)
 
+    @patch(
+        "src.api.load_network",
+        return_value=(
+            [],
+            [],
+            {
+                "loaded": 2,
+                "skipped": [(3, "Missing user name")],
+            },
+            {
+                "loaded": 1,
+                "skipped": [(4, "Duplicate friendship")],
+            },
+        ),
+    )
+    def test_cleaning_report(self, mock_load_network):
+        response = self.client.get("/cleaning-report")
 
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "users": {
+                    "loaded": 2,
+                    "skipped": [
+                        {
+                            "line": 3,
+                            "reason": "Missing user name",
+                        }
+                    ],
+                },
+                "friendships": {
+                    "loaded": 1,
+                    "skipped": [
+                        {
+                            "line": 4,
+                            "reason": "Duplicate friendship",
+                        }
+                    ],
+                },
+            },
+        )
+        mock_load_network.assert_called_once_with(dirty=True)
+        
 if __name__ == "__main__":
     unittest.main()
