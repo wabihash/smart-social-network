@@ -1,75 +1,60 @@
-import React, { useState } from "react";
-import { search } from "../api";
+import React, { useEffect, useState } from 'react';
+import { search } from '../api.js';
+import Icon from '../components/Icons.jsx';
+import { BackHeader, Message } from '../components/Layout.jsx';
+import PersonRow, { AddButton } from '../components/PersonRow.jsx';
 
 function highlight(name, prefix) {
-  if (!prefix) return name;
-  const lowerName = name.toLowerCase();
-  const lowerPrefix = prefix.toLowerCase();
-  if (!lowerName.startsWith(lowerPrefix)) return name;
-  return (
-    <>
-      <mark>{name.slice(0, prefix.length)}</mark>
-      {name.slice(prefix.length)}
-    </>
-  );
+  if (!prefix || !name.toLowerCase().startsWith(prefix.toLowerCase())) return name;
+  return <><b className="ss-match">{name.slice(0, prefix.length)}</b>{name.slice(prefix.length)}</>;
 }
 
-export default function SearchScreen() {
-  const [prefix, setPrefix] = useState("");
-  const [matches, setMatches] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+function relationText(item) {
+  if (item.relation === 'you') return 'You';
+  if (item.relation === 'friend') return 'Friend';
+  if (item.mutual > 0) return `${item.mutual} mutual ${item.mutual === 1 ? 'friend' : 'friends'}`;
+  return 'No mutual friends';
+}
 
-  async function onChange(value) {
-    setPrefix(value);
-    setError(null);
-    if (!value) {
-      setMatches([]);
-      return;
-    }
-    setLoading(true);
-    try {
-      const data = await search(value);
-      setMatches(data.items || []);
-    } catch (e) {
-      setError("Search failed");
-      setMatches([]);
-    } finally {
-      setLoading(false);
-    }
-  }
+// Screen 06: search by the start of a name, answered by the Trie in the API.
+export default function SearchScreen({ user }) {
+  const [prefix, setPrefix] = useState('');
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const text = prefix.trim();
+    setError('');
+    if (!text) { setResult(null); return; }
+    let live = true;
+    const timer = setTimeout(() => {
+      search(text, user.id).then(r => live && setResult({ ...r, prefix: text })).catch(err => live && setError(err.message));
+    }, 150);
+    return () => { live = false; clearTimeout(timer); };
+  }, [prefix, user.id]);
 
   return (
     <>
-      <div className="page-heading">
-        <span className="eyebrow">FIND SOMEONE</span>
-        <h1>Search</h1>
-        <p>Type a name prefix to see matching people.</p>
-      </div>
-      <label className="search-box">
-        <span>Find</span>
-        <input
-          value={prefix}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="Type a name..."
-          aria-label="Search people by name"
-        />
+      <BackHeader title="Search people" back="04" />
+      <p className="ss-muted ss-lead">Type the start of a name</p>
+      <label className="ss-search-box">
+        <Icon name="search" size={20} />
+        <input autoFocus value={prefix} onChange={e => setPrefix(e.target.value)} placeholder="For example Ab" aria-label="Search people by name" />
       </label>
-      {loading && <p className="muted">Searching…</p>}
-      {error && <p className="muted">{error}</p>}
-      <div className="discover-list">
-        {matches.map((m) => (
-          <article className="person-card" key={m.id}>
-            <div className="person-summary">
-              <span className="person-copy">
-                <strong>{highlight(m.name, prefix)}</strong>
-              </span>
+      <Message>{error}</Message>
+      {result && (
+        <>
+          <p className="ss-count-line">{result.total} {result.total === 1 ? 'name starts' : 'names start'} with ‘{result.prefix}’</p>
+          {result.items.length > 0 && (
+            <div className="ss-card ss-list">
+              {result.items.map(item => (
+                <PersonRow key={item.id} person={item} name={highlight(item.name, result.prefix)} subtitle={relationText(item)}
+                  href={item.relation === 'none' && item.mutual > 0 ? `#07/${item.id}` : undefined}
+                  action={item.relation === 'none' ? <AddButton userId={user.id} personId={item.id} /> : null} />
+              ))}
             </div>
-          </article>
-        ))}
-      </div>
-      {prefix && !loading && !error && matches.length === 0 && (
-        <p className="muted">No results for "{prefix}"</p>
+          )}
+        </>
       )}
     </>
   );

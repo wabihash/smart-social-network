@@ -1,137 +1,56 @@
-import React, { useEffect, useRef, useState } from "react";
-import { getNetwork } from "../api";
+import React, { useEffect, useState } from 'react';
+import { getNetwork } from '../api.js';
+import { BackHeader, Message } from '../components/Layout.jsx';
+import { avatarColors, firstName, initials, networkLayout } from '../lib/helpers.js';
 
-const WIDTH = 800;
-const HEIGHT = 500;
+const SIZE = 340;
 
-// Simple force-free layout: center user at middle, friends on an inner ring,
-// everyone else on an outer ring. Deterministic, no library needed.
-function layout(nodes, edges, centerId) {
-  const positions = {};
-  const friends = new Set();
-  for (const e of edges) {
-    if (e.a === centerId) friends.add(e.b);
-    if (e.b === centerId) friends.add(e.a);
-  }
-  const cx = WIDTH / 2;
-  const cy = HEIGHT / 2;
-  positions[centerId] = { x: cx, y: cy };
-
-  const inner = nodes.filter((n) => friends.has(n.id));
-  const outer = nodes.filter((n) => n.id !== centerId && !friends.has(n.id));
-
-  inner.forEach((n, i) => {
-    const angle = (2 * Math.PI * i) / Math.max(inner.length, 1) - Math.PI / 2;
-    positions[n.id] = { x: cx + 140 * Math.cos(angle), y: cy + 140 * Math.sin(angle) };
-  });
-  outer.forEach((n, i) => {
-    const angle = (2 * Math.PI * i) / Math.max(outer.length, 1) - Math.PI / 2;
-    positions[n.id] = { x: cx + 240 * Math.cos(angle), y: cy + 240 * Math.sin(angle) };
-  });
-  return positions;
-}
-
-export default function NetworkScreen() {
-  const [userId, setUserId] = useState(1);
+// Screen 12: me in the middle, friends around me, people two steps away
+// further out with a dashed outline. Drawn as SVG from the API's Graph data.
+export default function NetworkScreen({ user }) {
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const canvasRef = useRef(null);
+  const [error, setError] = useState('');
+  useEffect(() => { getNetwork(user.id).then(setData).catch(err => setError(err.message)); }, [user.id]);
 
-  async function load(id) {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await getNetwork(id);
-      setData(result);
-    } catch (e) {
-      setError("Could not load network");
-      setData(null);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    load(userId);
-  }, []);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !data) return;
-    const ctx = canvas.getContext("2d");
-    ctx.clearRect(0, 0, WIDTH, HEIGHT);
-
-    const pos = layout(data.nodes, data.edges, data.user_id);
-
-    // Draw edges
-    ctx.strokeStyle = "#c8c8c8";
-    ctx.lineWidth = 1.5;
-    for (const e of data.edges) {
-      const pa = pos[e.a];
-      const pb = pos[e.b];
-      if (!pa || !pb) continue;
-      ctx.beginPath();
-      ctx.moveTo(pa.x, pa.y);
-      ctx.lineTo(pb.x, pb.y);
-      ctx.stroke();
-    }
-
-    // Draw nodes
-    const nameById = {};
-    for (const n of data.nodes) nameById[n.id] = n.name;
-
-    for (const n of data.nodes) {
-      const p = pos[n.id];
-      if (!p) continue;
-      const isCenter = n.id === data.user_id;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, isCenter ? 14 : 9, 0, 2 * Math.PI);
-      ctx.fillStyle = isCenter ? "#2b6cb0" : "#4a5568";
-      ctx.fill();
-      ctx.fillStyle = "#222";
-      ctx.font = isCenter ? "bold 13px sans-serif" : "11px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(n.name, p.x, p.y + (isCenter ? 30 : 24));
-    }
-  }, [data]);
-
+  const pos = data ? networkLayout(data, SIZE) : {};
+  const friendSet = new Set(data?.friends || []);
   return (
     <>
-      <div className="page-heading">
-        <span className="eyebrow">YOUR NETWORK</span>
-        <h1>My network</h1>
-        <p>You, your friends, and people two steps away.</p>
-      </div>
-
-      <div className="form-stack" style={{ maxWidth: 400, marginBottom: 24 }}>
-        <label>
-          User id
-          <input
-            type="number"
-            value={userId}
-            onChange={(e) => setUserId(Number(e.target.value))}
-          />
-        </label>
-        <button className="button primary" onClick={() => load(userId)} disabled={loading}>
-          {loading ? "Loading…" : "Load network"}
-        </button>
-      </div>
-
-      {error && <p className="muted">{error}</p>}
-
+      <BackHeader title="My network" back="15" />
+      <p className="ss-muted ss-lead">Your friends, and the people two steps away</p>
+      <Message>{error}</Message>
       {data && (
-        <>
-          <canvas
-            ref={canvasRef}
-            width={WIDTH}
-            height={HEIGHT}
-            style={{ border: "1px solid #e2e8f0", borderRadius: 8, maxWidth: "100%" }}
-          />
-          <p className="muted">
-            {data.nodes.length} people, {data.edges.length} friendships
-          </p>
-        </>
+        <div className="ss-card ss-network">
+          <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`${data.friends.length} friends and ${data.candidates.length} people two steps away`}>
+            {data.edges.map(edge => pos[edge.a] && pos[edge.b] && (
+              <line key={`${edge.a}-${edge.b}`} x1={pos[edge.a].x} y1={pos[edge.a].y} x2={pos[edge.b].x} y2={pos[edge.b].y} className="ss-net-edge" />
+            ))}
+            {data.nodes.map(node => {
+              const p = pos[node.id];
+              if (!p) return null;
+              const me = node.id === data.user_id;
+              const friend = friendSet.has(node.id);
+              const colors = avatarColors(node.id);
+              const r = me ? 26 : friend ? 20 : 17;
+              return (
+                <g key={node.id}>
+                  <circle cx={p.x} cy={p.y} r={r} fill={me ? '#0d4a3e' : friend ? colors.background : '#ffffff'}
+                    stroke={me ? '#0d4a3e' : friend ? colors.color : '#7d8a84'} strokeWidth={friend || me ? 2 : 1.6}
+                    strokeDasharray={me || friend ? undefined : '4 3'} />
+                  <text x={p.x} y={p.y + 4} textAnchor="middle" className="ss-net-initials" fill={me ? '#fff' : friend ? colors.color : '#5c6a63'}>
+                    {me ? 'ME' : initials(node.name)}
+                  </text>
+                  {!me && <text x={p.x} y={p.y + r + 13} textAnchor="middle" className="ss-net-name">{firstName(node.name)}</text>}
+                </g>
+              );
+            })}
+          </svg>
+          <div className="ss-legend">
+            <span><i className="ss-key ss-key-me" /> You</span>
+            <span><i className="ss-key ss-key-friend" /> Friends ({data.friends.length})</span>
+            <span><i className="ss-key ss-key-maybe" /> People you may know ({data.candidates.length})</span>
+          </div>
+        </div>
       )}
     </>
   );

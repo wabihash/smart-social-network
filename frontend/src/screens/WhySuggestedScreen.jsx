@@ -1,98 +1,61 @@
-import React, { useEffect, useState } from "react";
-import { whySuggested } from "../api";
+import React, { useEffect, useState } from 'react';
+import { whySuggested } from '../api.js';
+import Avatar from '../components/Avatar.jsx';
+import { BackHeader, Message } from '../components/Layout.jsx';
+import { AddButton } from '../components/PersonRow.jsx';
+import { firstName, mutualText } from '../lib/helpers.js';
 
-export default function WhySuggestedScreen() {
-  const [userId, setUserId] = useState(1);
-  const [candidateId, setCandidateId] = useState(4);
+export function useWhy(userId, candidateId) {
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await whySuggested(userId, candidateId);
-      setData(result);
-    } catch (e) {
-      setError("Could not load why-suggested");
-      setData(null);
-    } finally {
-      setLoading(false);
-    }
-  }
-
+  const [error, setError] = useState('');
   useEffect(() => {
-    load();
-  }, []);
+    setData(null);
+    setError('');
+    if (!candidateId) { setError('Pick someone from your suggestions first.'); return; }
+    whySuggested(userId, candidateId).then(setData).catch(err => setError(err.message));
+  }, [userId, candidateId]);
+  return [data, error];
+}
 
+// Screen 07: why this person is suggested, with the path through a friend.
+export default function WhySuggestedScreen({ user, candidateId, photoVersion }) {
+  const [data, error] = useWhy(user.id, candidateId);
+  const person = data?.candidate;
+  const shown = data ? data.shared_friends.slice(0, 3) : [];
+  const more = data ? data.shared_friends.length - shown.length : 0;
   return (
     <>
-      <div className="page-heading">
-        <span className="eyebrow">WHY THIS PERSON</span>
-        <h1>Why suggested</h1>
-        <p>The connection path and the friends you share.</p>
-      </div>
-
-      <div className="form-stack" style={{ maxWidth: 400, marginBottom: 24 }}>
-        <label>
-          Your user id
-          <input
-            type="number"
-            value={userId}
-            onChange={(e) => setUserId(Number(e.target.value))}
-          />
-        </label>
-        <label>
-          Suggested user id
-          <input
-            type="number"
-            value={candidateId}
-            onChange={(e) => setCandidateId(Number(e.target.value))}
-          />
-        </label>
-        <button className="button primary" onClick={load} disabled={loading}>
-          {loading ? "Loading…" : "Show why"}
-        </button>
-      </div>
-
-      {error && <p className="muted">{error}</p>}
-
+      <BackHeader title="" back="history" />
+      <Message>{error}</Message>
+      {!data && !error && <p className="ss-muted">Loading…</p>}
       {data && (
         <>
-          <div className="section-heading">
-            <div>
-              <span className="eyebrow">THE PATH</span>
-              <h2>How you are connected</h2>
-            </div>
+          <div className="ss-why-head">
+            <Avatar person={person} size={96} />
+            <h1>{person.name}</h1>
+            <p className="ss-muted">{mutualText(data.mutual)} with you</p>
+            <AddButton big userId={user.id} personId={person.id} requested={data.requested} label="Add friend" />
           </div>
-          <p className="muted">
-            {Array.isArray(data.path_names) && data.path_names.length > 0
-              ? data.path_names.join(" → ")
-              : "No path returned"}
-          </p>
 
-          <div className="section-heading" style={{ marginTop: 24 }}>
-            <div>
-              <span className="eyebrow">MUTUAL FRIENDS</span>
-              <h2>Friends you share</h2>
+          <div className="ss-card ss-why-card">
+            <h2>Why we suggested {firstName(person.name)}</h2>
+            <div className="ss-path">
+              <span className="ss-path-node"><Avatar person={user} me size={48} version={photoVersion} /><small>You</small></span>
+              <span className="ss-path-line" />
+              <span className="ss-path-node"><Avatar person={data.shared_friends[0]} size={48} /><small>{firstName(data.path_names[1])} (friend)</small></span>
+              <span className="ss-path-line" />
+              <span className="ss-path-node"><Avatar person={person} size={48} /><small>{firstName(person.name)}</small></span>
             </div>
+            <p className="ss-muted">{firstName(person.name)} is a friend of your friends, two steps from you. The more friends you share, the higher they rank.</p>
           </div>
-          {Array.isArray(data.shared_friends) && data.shared_friends.length > 0 ? (
-            <div className="discover-list">
-              {data.shared_friends.map((f) => (
-                <article className="person-card" key={f.id}>
-                  <div className="person-summary">
-                    <span className="person-copy">
-                      <strong>{f.name}</strong>
-                    </span>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <p className="muted">No shared friends.</p>
-          )}
+
+          <div className="ss-section-head"><h2>Mutual friends</h2></div>
+          <div className="ss-card ss-mutual-strip">
+            {shown.map(friend => (
+              <span key={friend.id} className="ss-friend-chip"><Avatar person={friend} size={46} /><span>{firstName(friend.name)}</span></span>
+            ))}
+            <a className="ss-more" href={`#08/${person.id}`}>{more > 0 ? `and ${more} more` : 'See all'}</a>
+          </div>
         </>
       )}
     </>

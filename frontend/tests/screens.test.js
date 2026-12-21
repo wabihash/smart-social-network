@@ -1,14 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { currentUser, recommendationsFor } from '../src/data.js';
-import { SCREENS, activeTab, avatarColors, initials, loadSavedUser, mutualText, parseRoute, saveUser } from '../src/lib/helpers.js';
-
-test('the sample graph recommends friend-of-friend candidates by shared friends', () => {
-  const ranked = recommendationsFor(currentUser.id);
-  assert.deepEqual(ranked.slice(0, 2).map(person => [person.id, person.mutual]), [[4, 2], [5, 1]]);
-  assert.ok(ranked.every(person => !currentUser.friends.includes(person.id)));
-});
+import { readdir } from 'node:fs/promises';
+import { REPORT_LINES, SCREENS, activeTab, avatarColors, firstName, initials, isToday, loadSavedUser, mutualText, networkLayout, parseRoute, saveUser, timeLabel } from '../src/lib/helpers.js';
 
 test('the app lists every screen from 01 to 16', () => {
   assert.deepEqual(SCREENS.map(screen => screen.id), ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16']);
@@ -56,24 +50,68 @@ test('the signed in user is saved and restored', () => {
   assert.equal(loadSavedUser(storage), null);
 });
 
-test('friend changes update the recommendation candidates', () => {
-  const afterAddingSelam = recommendationsFor(currentUser.id, [], [...currentUser.friends, 4]);
-  assert.ok(afterAddingSelam.every(person => person.id !== 4));
-
-  const afterRemovingRuth = recommendationsFor(currentUser.id, [], [3]);
-  assert.ok(afterRemovingRuth.every(person => person.id !== 2));
+test('no screen uses the old sample data', async () => {
+  const dir = new URL('../src/screens/', import.meta.url);
+  const files = await readdir(dir);
+  const app = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(app, /data\.js/);
+  for (const file of files) {
+    const text = await readFile(new URL(file, dir), 'utf8');
+    assert.doesNotMatch(text, /data\.js/, file);
+    assert.doesNotMatch(text, /type="number"/, `${file} still has an id box`);
+  }
+  await assert.rejects(readFile(new URL('../src/data.js', import.meta.url)));
 });
 
-test('assigned screens implement suggestion dismissal, requests, and friend management', async () => {
-  const legacy = await readFile(new URL('../src/screens/LegacyScreens.jsx', import.meta.url), 'utf8');
+test('every screen calls the live API it needs', async () => {
+  const read = name => readFile(new URL(`../src/screens/${name}`, import.meta.url), 'utf8');
   const api = await readFile(new URL('../src/api.js', import.meta.url), 'utf8');
-  assert.match(legacy, /onDismiss\(person\.id\)/);
-  assert.match(legacy, /onRemoveFriend\(person\.id\)/);
-  assert.match(legacy, /getNetwork\(currentUser\.id\)/);
   assert.match(api, /method: "POST"/);
   assert.match(api, /method: "DELETE"/);
-  assert.match(legacy, />Accept</);
-  assert.match(legacy, />Decline</);
+  assert.match(await read('HomeScreen.jsx'), /loadSuggestions\(user\.id, 3\)/);
+  assert.match(await read('HomeScreen.jsx'), /No friends yet/);
+  const suggestions = await read('SuggestionsScreen.jsx');
+  assert.match(suggestions, /TOP MATCH/);
+  assert.match(suggestions, /dismiss\(user\.id, person\.id\)/);
+  assert.doesNotMatch(suggestions, /\.sort\(/, 'keep the API merge sort order');
+  assert.match(await read('WhySuggestedScreen.jsx'), /whySuggested\(userId, candidateId\)/);
+  assert.match(await read('MutualFriendsScreen.jsx'), /shared_friends/);
+  assert.match(await read('DismissedScreen.jsx'), /undoDismiss\(user\.id, person\.id\)/);
+  assert.match(await read('SearchScreen.jsx'), /search\(text, user\.id\)/);
+  assert.match(await read('NetworkScreen.jsx'), /getNetwork\(user\.id\)/);
+  const friends = await read('FriendsScreen.jsx');
+  assert.match(friends, /removeFriend\(user\.id, person\.id\)/);
+  assert.match(friends, /addFriend\(user\.id, person\.id\)/);
+  const requests = await read('RequestsScreen.jsx');
+  assert.match(requests, />Accept</);
+  assert.match(requests, />Decline</);
+  assert.match(requests, /Pending/);
+  assert.match(await read('NotificationsScreen.jsx'), /markAllRead\(user\.id\)/);
+  assert.match(await read('CleaningReportScreen.jsx'), /Build the network/);
+});
+
+test('notification times and grouping', () => {
+  const now = new Date(2026, 11, 22, 15, 0);
+  assert.equal(timeLabel(new Date(2026, 11, 22, 14, 58).toISOString(), now), 'Just now');
+  assert.equal(timeLabel(new Date(2026, 11, 22, 9, 30).toISOString(), now), 'This morning');
+  assert.equal(timeLabel(new Date(2026, 11, 22, 13, 5).toISOString(), now), 'Today at 13:05');
+  assert.equal(timeLabel(new Date(2026, 11, 21, 20, 0).toISOString(), now), 'Yesterday');
+  assert.equal(timeLabel(new Date(2026, 11, 18, 10, 0).toISOString(), now), '18 Dec');
+  assert.ok(isToday(new Date(2026, 11, 22, 1, 0).toISOString(), now));
+  assert.ok(!isToday(new Date(2026, 11, 21, 23, 0).toISOString(), now));
+  assert.equal(firstName('Selam Bekele'), 'Selam');
+});
+
+test('the network picture puts me in the middle, friends inside, candidates outside', () => {
+  const pos = networkLayout({ user_id: 1, friends: [2, 3], candidates: [4, 5] }, 340);
+  const dist = id => Math.hypot(pos[id].x - 170, pos[id].y - 170);
+  assert.deepEqual(pos[1], { x: 170, y: 170 });
+  assert.ok(dist(2) < dist(4) && dist(3) < dist(5));
+  assert.ok(Math.abs(dist(2) - dist(3)) < 1);
+});
+
+test('the cleaning report has the four lines from the design doc', () => {
+  assert.deepEqual(REPORT_LINES.map(line => line.key), ['duplicate_friendships', 'self_links', 'unknown_ids', 'blank_names']);
 });
 
 test('account screens call the real API and show its errors', async () => {

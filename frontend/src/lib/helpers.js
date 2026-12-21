@@ -96,3 +96,52 @@ export function saveUser(storage, user) {
     // Private mode or storage full: the app still works for this tab.
   }
 }
+
+export function firstName(name) {
+  return String(name || '').trim().split(/\s+/)[0] || '';
+}
+
+// Notification times: "Just now", "This morning", "Today at 15:40",
+// "Yesterday" or a short date like "18 Dec".
+export function timeLabel(iso, now = new Date()) {
+  const when = new Date(iso);
+  if (Number.isNaN(when.getTime())) return '';
+  const seconds = (now - when) / 1000;
+  if (seconds < 300) return 'Just now';
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfYesterday = new Date(startOfToday.getTime() - 86400000);
+  if (when >= startOfToday) {
+    if (when.getHours() < 12) return 'This morning';
+    return `Today at ${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`;
+  }
+  if (when >= startOfYesterday) return 'Yesterday';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${when.getDate()} ${months[when.getMonth()]}`;
+}
+
+export function isToday(iso, now = new Date()) {
+  const when = new Date(iso);
+  return when.getFullYear() === now.getFullYear() && when.getMonth() === now.getMonth() && when.getDate() === now.getDate();
+}
+
+// Places people for the My network picture: me in the middle, friends on an
+// inner ring, people two steps away on an outer ring.
+export function networkLayout(network, size = 340) {
+  const centre = size / 2;
+  const positions = { [network.user_id]: { x: centre, y: centre } };
+  const ring = (ids, radius, turn) => ids.forEach((id, i) => {
+    const angle = (2 * Math.PI * i) / Math.max(ids.length, 1) - Math.PI / 2 + turn;
+    positions[id] = { x: Math.round(centre + radius * Math.cos(angle)), y: Math.round(centre + radius * Math.sin(angle)) };
+  });
+  ring(network.friends || [], size * 0.26, 0);
+  ring(network.candidates || [], size * 0.42, Math.PI / Math.max((network.candidates || []).length, 2));
+  return positions;
+}
+
+// Which skipped rows belong to each line of the cleaning report.
+export const REPORT_LINES = [
+  { key: 'duplicate_friendships', label: 'Duplicate friendships', match: 'duplicate', table: 'friendships' },
+  { key: 'self_links', label: 'Friendships with oneself', match: 'self', table: 'friendships' },
+  { key: 'unknown_ids', label: 'Friendships with unknown IDs', match: 'unknown', table: 'friendships' },
+  { key: 'blank_names', label: 'Users with a blank name', match: 'blank', table: 'users' },
+];

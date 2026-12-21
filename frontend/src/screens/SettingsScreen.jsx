@@ -27,7 +27,7 @@ export default function SettingsScreen({ user, photoVersion, onLogOut }) {
       <div className="ss-card ss-menu">
         <MenuRow icon="hidden" label="Dismissed suggestions" href="#13" />
         <MenuRow icon="network" label="My network view" href="#12" />
-        <MenuRow icon="upload" label="Data cleaning report" href="#16" />
+        <MenuRow icon="upload" label="Load data" href="#16" />
       </div>
 
       <button className="ss-button ss-button-danger" onClick={onLogOut}>

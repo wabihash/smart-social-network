@@ -68,7 +68,7 @@ def suggestions(user_id: int, limit: int = Query(default=10, ge=1, le=50)):
     items=[]
     for cid,name,count,shared in recommend(graph,user_id,len(users)):
         if cid in dismissed: continue
-        item=_person(cid,users,photos); item.update(mutual=count, shared=[_person(s,users,photos) | {"has_photo": False} for s in shared], requested=cid in requested); items.append(item)
+        item=_person(cid,users,photos); item.update(mutual=count, shared=[_person(s,users,photos) for s in shared], requested=cid in requested); items.append(item)
         if len(items)>=limit: break
     return {"items":items}
 

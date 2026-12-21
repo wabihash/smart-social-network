@@ -4,12 +4,17 @@ import { SCREENS, loadSavedUser, parseRoute, saveUser } from './lib/helpers.js';
 import { LogInScreen, SignUpScreen, WelcomeScreen } from './screens/AuthScreens.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
 import EditProfileScreen from './screens/EditProfileScreen.jsx';
-import LegacyScreens from './screens/LegacyScreens.jsx';
-import SearchScreen from './screens/SearchScreen';
-import WhySuggestedScreen from './screens/WhySuggestedScreen';
-import DismissedScreen from './screens/DismissedScreen';
-import NetworkScreen from './screens/NetworkScreen';
-import CleaningReportScreen from './screens/CleaningReportScreen';
+import HomeScreen from './screens/HomeScreen.jsx';
+import SuggestionsScreen from './screens/SuggestionsScreen.jsx';
+import SearchScreen from './screens/SearchScreen.jsx';
+import WhySuggestedScreen from './screens/WhySuggestedScreen.jsx';
+import MutualFriendsScreen from './screens/MutualFriendsScreen.jsx';
+import FriendsScreen from './screens/FriendsScreen.jsx';
+import RequestsScreen from './screens/RequestsScreen.jsx';
+import NotificationsScreen from './screens/NotificationsScreen.jsx';
+import NetworkScreen from './screens/NetworkScreen.jsx';
+import DismissedScreen from './screens/DismissedScreen.jsx';
+import CleaningReportScreen from './screens/CleaningReportScreen.jsx';
 
 // The app uses the address hash as its router: #01 is Welcome, #14 is Edit
 // profile, #07/4 is "why is user 4 suggested". The screen list lives in
@@ -59,15 +64,25 @@ export default function App() {
   if (screen === '02') return <SignUpScreen onSignedIn={signIn} />;
   if (screen === '03') return <LogInScreen onSignedIn={signIn} />;
 
-  let content = null;
-  if (['04', '05', '09', '10', '11'].includes(screen)) content = <LegacyScreens screen={screen} />;
-  if (screen === '06') content = <SearchScreen />;
-  if (screen === '07' || screen === '08') content = <WhySuggestedScreen />;
-  if (screen === '12') content = <NetworkScreen />;
-  if (screen === '13') content = <DismissedScreen />;
-  if (screen === '14') content = <EditProfileScreen user={user} photoVersion={photoVersion} onUserChange={changeUser} />;
-  if (screen === '15') content = <SettingsScreen user={user} photoVersion={photoVersion} onLogOut={logOut} />;
-  if (screen === '16') content = <CleaningReportScreen />;
+  const props = { user, photoVersion };
+  const candidateId = param && /^\d+$/.test(param) ? Number(param) : null;
+  const pages = {
+    '04': () => <HomeScreen {...props} />,
+    '05': () => <SuggestionsScreen {...props} />,
+    '06': () => <SearchScreen {...props} />,
+    '07': () => <WhySuggestedScreen {...props} candidateId={candidateId} />,
+    '08': () => <MutualFriendsScreen {...props} candidateId={candidateId} />,
+    '09': () => <FriendsScreen {...props} />,
+    '10': () => <RequestsScreen {...props} />,
+    '11': () => <NotificationsScreen {...props} />,
+    '12': () => <NetworkScreen {...props} />,
+    '13': () => <DismissedScreen {...props} />,
+    '14': () => <EditProfileScreen {...props} onUserChange={changeUser} />,
+    '15': () => <SettingsScreen {...props} onLogOut={logOut} />,
+    '16': () => <CleaningReportScreen signedIn={Boolean(user)} />,
+  };
+  // key: a new screen (or a new person on 07/08) starts with fresh state.
+  const content = <React.Fragment key={`${screen}/${param || ''}`}>{pages[screen]()}</React.Fragment>;
 
   return <Phone bar={Boolean(user)} screen={screen}>{content}</Phone>;
 }
