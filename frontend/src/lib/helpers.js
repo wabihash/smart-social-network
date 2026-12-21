@@ -18,6 +18,7 @@ export const SCREENS = [
   { id: '14', name: 'Edit profile' },
   { id: '15', name: 'Settings' },
   { id: '16', name: 'Cleaning report', public: true },
+  { id: '17', name: 'Performance' },
 ];
 
 const SCREEN_IDS = new Set(SCREENS.map(screen => screen.id));
@@ -145,3 +146,31 @@ export const REPORT_LINES = [
   { key: 'unknown_ids', label: 'Friendships with unknown IDs', match: 'unknown', table: 'friendships' },
   { key: 'blank_names', label: 'Users with a blank name', match: 'blank', table: 'users' },
 ];
+
+// Performance screen: readable names, and how much slower the biggest size
+// was than the smallest, next to how much bigger it was.
+export const BENCH_LABELS = {
+  'build graph': 'Build the graph',
+  'build trie': 'Build the trie',
+  'bfs depth 2': 'BFS, two steps',
+  'count mutuals': 'Count mutual friends',
+  'merge sort candidates': 'Merge sort candidates',
+  "trie prefix 'User'": 'Trie prefix search',
+  'recommend (full)': 'Full recommendation',
+};
+
+export function growth(sizes, times) {
+  const first = times[0];
+  const last = times[times.length - 1];
+  return {
+    size: sizes[sizes.length - 1] / sizes[0],
+    time: first > 0 ? last / first : null,
+  };
+}
+
+export function formatMs(ms) {
+  if (ms >= 100) return `${ms.toFixed(0)} ms`;
+  if (ms >= 10) return `${ms.toFixed(1)} ms`;
+  if (ms >= 1) return `${ms.toFixed(2)} ms`;
+  return `${ms.toFixed(3)} ms`;
+}

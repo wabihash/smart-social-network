@@ -10,6 +10,7 @@ from src.main import load_database_structures, recommend
 from src.queue import Queue
 from src.bfs import bfs_depth2
 from src.mutual import count_mutuals
+from benchmarks import bench_all
 from contextlib import asynccontextmanager
 import os
 import threading
@@ -527,3 +528,17 @@ def get_user_network(user_id: int = Path(gt=0)):
         "friends": sorted(friends),
         "candidates": sorted(candidates),
     }
+
+
+# Performance screen (17): run the Phase 3 benchmark on random networks of the
+# given sizes. It never touches the database, so it measures only the
+# algorithms. Each step runs 3 times and the median is reported.
+@app.get("/benchmark")
+def run_benchmark(sizes: str = Query(default="100,1000,5000,10000", max_length=60)):
+    try:
+        parsed = [int(part) for part in sizes.split(",") if part.strip()]
+    except ValueError:
+        raise HTTPException(400, "sizes must be whole numbers separated by commas")
+    if not 1 <= len(parsed) <= 5 or any(not 10 <= n <= 20000 for n in parsed):
+        raise HTTPException(400, "Give 1 to 5 sizes, each from 10 to 20000")
+    return bench_all.run(sorted(set(parsed)))

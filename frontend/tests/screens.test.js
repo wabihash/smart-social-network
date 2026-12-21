@@ -4,8 +4,8 @@ import test from 'node:test';
 import { readdir } from 'node:fs/promises';
 import { REPORT_LINES, SCREENS, activeTab, avatarColors, firstName, initials, isToday, loadSavedUser, mutualText, networkLayout, parseRoute, saveUser, timeLabel } from '../src/lib/helpers.js';
 
-test('the app lists every screen from 01 to 16', () => {
-  assert.deepEqual(SCREENS.map(screen => screen.id), ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16']);
+test('the app lists every screen from 01 to 17', () => {
+  assert.deepEqual(SCREENS.map(screen => screen.id), ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17']);
   assert.deepEqual(SCREENS.filter(screen => screen.public).map(screen => screen.id), ['01', '02', '03', '16']);
 });
 
@@ -24,7 +24,7 @@ test('the bottom bar highlights the right tab', () => {
   assert.equal(activeTab('04'), 'home');
   assert.equal(activeTab('06'), 'search');
   for (const id of ['05', '07', '08', '13']) assert.equal(activeTab(id), 'suggestions');
-  for (const id of ['09', '10', '11', '12', '14', '15', '16']) assert.equal(activeTab(id), 'profile');
+  for (const id of ['09', '10', '11', '12', '14', '15', '16', '17']) assert.equal(activeTab(id), 'profile');
 });
 
 test('avatar helpers give initials and a stable colour', () => {
@@ -88,6 +88,7 @@ test('every screen calls the live API it needs', async () => {
   assert.match(requests, /Pending/);
   assert.match(await read('NotificationsScreen.jsx'), /markAllRead\(user\.id\)/);
   assert.match(await read('CleaningReportScreen.jsx'), /Go to the app/);
+  assert.match(await read('PerformanceScreen.jsx'), /runBenchmark\(\)/);
 });
 
 test('notification times and grouping', () => {
@@ -126,6 +127,15 @@ test('account screens call the real API and show its errors', async () => {
   assert.match(edit, /uploadPhoto\(/);
   assert.match(edit, /updateProfile\(/);
   assert.match(edit, /Change photo/);
-  for (const link of ['#14', '#09', '#10', '#11', '#13', '#12', '#16']) assert.ok(settings.includes(`"${link}"`), link);
+  for (const link of ['#14', '#09', '#10', '#11', '#13', '#12', '#16', '#17']) assert.ok(settings.includes(`"${link}"`), link);
   assert.match(settings, /Log out/);
+});
+
+test('performance helpers: growth and readable times', async () => {
+  const { growth, formatMs } = await import('../src/lib/helpers.js');
+  assert.deepEqual(growth([100, 10000], [0.2, 40]), { size: 100, time: 200 });
+  assert.equal(growth([100, 1000], [0, 1]).time, null);
+  assert.equal(formatMs(0.1234), '0.123 ms');
+  assert.equal(formatMs(2.5), '2.50 ms');
+  assert.equal(formatMs(33.47), '33.5 ms');
 });

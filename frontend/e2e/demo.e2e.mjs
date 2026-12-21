@@ -278,6 +278,19 @@ test('11 notifications for Abenet and Ruth, and Mark all read', async () => {
   assertInOrder(await textOf('.ss-screen'), ['New suggestion: Abenet Kassa, 1 mutual friend.']);
 });
 
+test('17 performance: the benchmark times every algorithm at four sizes', async () => {
+  await open('15');
+  await page.click('text=Performance');
+  await page.waitForURL(/#17$/);
+  await page.click('text=Run benchmark');
+  await page.waitForSelector('text=Full recommendation', { timeout: 60000 });
+  assert.equal(await page.locator('.ss-bench').count(), 7);
+  assert.equal(await page.locator('.ss-bench-row').count(), 28);
+  assertInOrder(await textOf('.ss-bench'), ['Build the graph', 'O(V + E)', '100', '1,000', '5,000', '10,000', 'more users']);
+  await page.click('text=Show as table');
+  assert.equal(await page.locator('.ss-bench-table tbody tr').count(), 7);
+});
+
 test('the bottom bar opens the right screens', async () => {
   for (const [label, hash] of [['Home', '04'], ['Search', '06'], ['Suggestions', '05'], ['Profile', '15']]) {
     await page.click(`.ss-bottom-bar >> text=${label}`);

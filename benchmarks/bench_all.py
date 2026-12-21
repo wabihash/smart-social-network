@@ -64,6 +64,36 @@ def bench_size(n):
     }
 
 
+# Expected growth of each timed step, for the Performance screen and the
+# report. V = users, E = friendships, d = friends of the user, k = people two
+# steps away, L = total letters in all names, p = prefix length, m = matches.
+COMPLEXITY = {
+    "build graph": "O(V + E)",
+    "build trie": "O(L)",
+    "bfs depth 2": "O(d + sum of friends' degrees)",
+    "count mutuals": "O(k * d)",
+    "merge sort candidates": "O(k log k)",
+    "trie prefix 'User'": "O(p + m)",
+    "recommend (full)": "O(d + sum of degrees + k log k)",
+}
+
+
+def run(sizes=SIZES):
+    """Time every step at each size and return the results as plain data."""
+    results = {n: bench_size(n) for n in sizes}
+    operations = list(results[sizes[0]].keys())
+    return {
+        "sizes": list(sizes),
+        "runs": RUNS,
+        "seed": SEED,
+        "friendships_per_user": FRIENDSHIPS_PER_USER,
+        "operations": [
+            {"name": op, "big_o": COMPLEXITY.get(op, ""), "times_ms": [round(results[n][op], 4) for n in sizes]}
+            for op in operations
+        ],
+    }
+
+
 def main():
     results = {n: bench_size(n) for n in SIZES}
     operations = list(results[SIZES[0]].keys())

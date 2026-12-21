@@ -28,6 +28,7 @@ export default function SettingsScreen({ user, photoVersion, onLogOut }) {
         <MenuRow icon="hidden" label="Dismissed suggestions" href="#13" />
         <MenuRow icon="network" label="My network view" href="#12" />
         <MenuRow icon="upload" label="Load data" href="#16" />
+        <MenuRow icon="chart" label="Performance" href="#17" />
       </div>
 
       <button className="ss-button ss-button-danger" onClick={onLogOut}>

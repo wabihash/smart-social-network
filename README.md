@@ -74,6 +74,7 @@ Neon puts the database to sleep after about 5 minutes without queries, and wakin
 | PUT | `/users/{id}/notifications/read-all` | 11 | |
 | GET | `/users/{id}/network` | 12 | nodes, edges, friends and candidates from the Graph |
 | GET | `/cleaning-report` | 16 | dirty tables, skipped rows and summary counts |
+| GET | `/benchmark?sizes=100,1000,5000,10000` | 17 | times each algorithm on random networks of those sizes (no database) |
 
 ## Run the terminal menu
 

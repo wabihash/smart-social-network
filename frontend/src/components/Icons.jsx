@@ -16,6 +16,7 @@ const paths = {
   upload: <><path d="M12 16V5" /><path d="m7.5 9.5 4.5-4.5 4.5 4.5" /><path d="M5 19h14" /></>,
   logout: <><path d="M10 5H5v14h5" /><path d="M14 8l4 4-4 4M18 12H9" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
+  chart: <><path d="M4 20h16" /><path d="M7 16v-4M12 16V7M17 16v-7" /></>,
 };
 
 export default function Icon({ name, size = 22 }) {

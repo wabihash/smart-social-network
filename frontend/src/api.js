@@ -138,3 +138,8 @@ export function getNetwork(userId) {
 export function getCleaningReport() {
   return get("/cleaning-report");
 }
+
+// Performance (screen 17): time the algorithms on random networks.
+export function runBenchmark(sizes = [100, 1000, 5000, 10000]) {
+  return get(`/benchmark?sizes=${sizes.join(",")}`);
+}

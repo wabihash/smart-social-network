@@ -15,6 +15,7 @@ import NotificationsScreen from './screens/NotificationsScreen.jsx';
 import NetworkScreen from './screens/NetworkScreen.jsx';
 import DismissedScreen from './screens/DismissedScreen.jsx';
 import CleaningReportScreen from './screens/CleaningReportScreen.jsx';
+import PerformanceScreen from './screens/PerformanceScreen.jsx';
 
 // The app uses the address hash as its router: #01 is Welcome, #14 is Edit
 // profile, #07/4 is "why is user 4 suggested". The screen list lives in
@@ -80,6 +81,7 @@ export default function App() {
     '14': () => <EditProfileScreen {...props} onUserChange={changeUser} />,
     '15': () => <SettingsScreen {...props} onLogOut={logOut} />,
     '16': () => <CleaningReportScreen signedIn={Boolean(user)} />,
+    '17': () => <PerformanceScreen />,
   };
   // key: a new screen (or a new person on 07/08) starts with fresh state.
   const content = <React.Fragment key={`${screen}/${param || ''}`}>{pages[screen]()}</React.Fragment>;

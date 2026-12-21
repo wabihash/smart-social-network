@@ -125,3 +125,26 @@ class TestCleaningReportSummary(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBenchmarkEndpoint(unittest.TestCase):
+    def test_benchmark_returns_a_time_per_operation_and_size(self):
+        from fastapi.testclient import TestClient
+        from src.api import app
+        response = TestClient(app).get("/benchmark?sizes=100,50")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["sizes"], [50, 100])
+        names = [op["name"] for op in body["operations"]]
+        self.assertIn("recommend (full)", names)
+        for op in body["operations"]:
+            self.assertEqual(len(op["times_ms"]), 2)
+            self.assertTrue(all(t >= 0 for t in op["times_ms"]))
+            self.assertTrue(op["big_o"].startswith("O("), op["name"])
+
+    def test_benchmark_rejects_bad_sizes(self):
+        from fastapi.testclient import TestClient
+        from src.api import app
+        client = TestClient(app)
+        for sizes in ["abc", "5", "100000", "1,2,3,4,5,6"]:
+            self.assertEqual(client.get(f"/benchmark?sizes={sizes}").status_code, 400, sizes)

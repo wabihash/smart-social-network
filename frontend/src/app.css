@@ -254,3 +254,21 @@ body { background: #e9e8e1; }
 .ss-removed { color: var(--ss-muted); font-size: 13px; font-weight: 600; }
 .ss-skipped { margin: 0; padding: 4px 16px 12px 30px; border-bottom: 1px solid var(--ss-line); color: var(--ss-muted); font-size: 13px; line-height: 1.7; }
 .ss-build { margin-top: 22px; }
+
+/* 17 Performance */
+.ss-bench { margin-top: 12px; padding: 14px 16px; }
+.ss-bench-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 10px; }
+.ss-bench-head strong { font-size: 15px; }
+.ss-bigo { padding: 2px 8px; border-radius: 999px; background: var(--ss-pale); color: var(--ss-green-dark); font: 600 12px ui-monospace, Menlo, Consolas, monospace; }
+.ss-bench-bars { display: grid; gap: 6px; }
+.ss-bench-row { display: grid; grid-template-columns: 52px 1fr 70px; align-items: center; gap: 8px; font-size: 12px; }
+.ss-bench-n { color: var(--ss-muted); text-align: right; font-variant-numeric: tabular-nums; }
+.ss-bench-track { height: 12px; }
+.ss-bench-bar { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--ss-green); }
+.ss-bench-ms { color: var(--ss-ink); font-variant-numeric: tabular-nums; text-align: right; }
+.ss-bench-growth { margin: 10px 0 0; color: var(--ss-muted); font-size: 12px; }
+.ss-bench-table-wrap { padding: 10px; overflow-x: auto; }
+.ss-bench-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ss-bench-table th, .ss-bench-table td { padding: 7px 6px; border-bottom: 1px solid var(--ss-line); text-align: right; }
+.ss-bench-table th:first-child, .ss-bench-table td:first-child { text-align: left; }
+.ss-bench-table td small { display: block; color: var(--ss-muted); font-size: 11px; }
