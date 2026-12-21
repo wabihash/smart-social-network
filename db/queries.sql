@@ -99,3 +99,34 @@ ORDER BY mutual_friend_count DESC, u.name ASC;
 -- WHERE NOT EXISTS (SELECT 1 FROM public.friendships f WHERE f.user_id_1 = u.id)
 --   AND NOT EXISTS (SELECT 1 FROM public.friendships f WHERE f.user_id_2 = u.id)
 -- ORDER BY u.id;
+
+-- 6. Show incoming friend requests for user 5.
+SELECT fr.id, sender.id AS from_id, sender.name AS from_name,
+       recipient.id AS to_id, recipient.name AS to_name,
+       fr.status, fr.created_at
+FROM public.friend_requests AS fr
+JOIN public.users AS sender ON sender.id = fr.from_id
+JOIN public.users AS recipient ON recipient.id = fr.to_id
+WHERE fr.to_id = 5
+ORDER BY fr.created_at DESC, fr.id DESC;
+
+-- 7. Show unread notifications for user 1.
+SELECT id, message, created_at
+FROM public.notifications
+WHERE user_id = 1 AND "read" = FALSE
+ORDER BY created_at DESC, id DESC;
+
+-- CRUD examples (run individually; replace example values as needed).
+-- Send a friend request:
+-- INSERT INTO public.friend_requests (from_id, to_id) VALUES (1, 4);
+-- Accept a request:
+-- UPDATE public.friend_requests SET status = 'accepted'
+-- WHERE id = 1 AND to_id = 5 AND status = 'pending';
+-- Decline a request:
+-- UPDATE public.friend_requests SET status = 'declined'
+-- WHERE id = 1 AND to_id = 5 AND status = 'pending';
+-- Create a notification:
+-- INSERT INTO public.notifications (user_id, message) VALUES (1, 'You have a new update.');
+-- Mark a notification as read:
+-- UPDATE public.notifications SET "read" = TRUE WHERE id = 1 AND user_id = 1;
+

@@ -1,15 +1,23 @@
 # Neon PostgreSQL database
 
 The Neon project contains a PostgreSQL database named `neondb`. The `production`
-branch currently has two application tables:
+branch contains the core user/friendship tables and two social-feature tables:
 
 - `users(id, name)` stores each user once.
 - `friendships(user_id_1, user_id_2)` stores each undirected friendship once,
   with the smaller ID in `user_id_1` and the larger ID in `user_id_2`.
+- `friend_requests(id, from_id, to_id, status, created_at)` stores directed
+  requests with `pending`, `accepted`, or `declined` status.
+- `notifications(id, user_id, message, read, created_at)` stores per-user
+  notifications and whether each has been read.
 
 Foreign keys keep friendship endpoints valid. Check constraints reject blank
 names, self-links, and non-canonical edge ordering. The composite primary key
-prevents duplicate friendship pairs.
+prevents duplicate friendship pairs. Friend requests and notifications have
+identity primary keys and user foreign keys. Requests reject self-requests and
+unknown statuses, and a partial unique index permits only one pending request
+between a pair of users at a time. Notifications reject blank or overlong
+messages.
 
 ## Files
 
@@ -17,9 +25,9 @@ prevents duplicate friendship pairs.
   existing database: it also adds the name-search index and the name-length
   check introduced later (see "Indexes and constraints" below).
 - `seed.sql`: the clean five-user sample dataset from `data/users.csv` and
-  `data/friendships.csv`; safe to rerun for the same IDs/pairs.
+  `data/friendships.csv`, plus examples for friend requests and notifications. Safe to rerun.
 - `queries.sql`: examples for reading users, joining friendships, counting rows,
-  and calculating friend recommendations in SQL.
+  calculating friend recommendations, and using the friend-request and notification tables.
 
 ## Connect the Python program
 
@@ -49,6 +57,10 @@ database:
 | `friendships_user_id_2_idx (user_id_2)` | fast "friends where I am user_id_2" |
 | `users_name_lower_prefix_idx (lower(name) text_pattern_ops)` | case-insensitive name-prefix search (`lower(name) LIKE 'ab%'`) |
 | `users_name_max_length` (200 chars, `NOT VALID`) | applies to new/updated names; never fails on existing rows |
+| `friend_requests_valid_status` | limits status to pending, accepted, or declined |
+| `friend_requests_one_pending_per_pair_idx` | prevents duplicate/opposing pending requests |
+| `friend_requests_recipient_status_created_idx` | speeds incoming-request/status views |
+| `notifications_unread_user_created_idx` | speeds unread notification views |
 
 The application queries look up friends in both columns with two index lookups
 (`UNION ALL`) rather than `user_id_1 = x OR user_id_2 = x`, which PostgreSQL
