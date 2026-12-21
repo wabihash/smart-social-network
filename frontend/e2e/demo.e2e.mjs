@@ -10,6 +10,7 @@
 // because each step uses what the step before it changed.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import http from 'node:http';
 import { after, before, test } from 'node:test';
 
 const require = createRequire(import.meta.url);
@@ -61,15 +62,36 @@ async function logOut() {
   await page.waitForURL(/#01$/);
 }
 
+// Plain node:http GET, so the check does not depend on fetch or proxy settings.
+function getJson(path) {
+  return new Promise((resolve, reject) => {
+    const request = http.get(`${API}${path}`, { timeout: 10000 }, response => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', chunk => { body += chunk; });
+      response.on('end', () => {
+        try { resolve(JSON.parse(body)); } catch { reject(new Error(`${path} returned ${response.statusCode}, not JSON: ${body.slice(0, 200)}`)); }
+      });
+    });
+    request.on('timeout', () => request.destroy(new Error(`${path} timed out after 10 s`)));
+    request.on('error', reject);
+  });
+}
+
 before(async () => {
   assert.ok(PASSWORD, 'Set DEMO_PASSWORD to the demo users\' password before running the end-to-end test.');
-  const health = await fetch(`${API}/health`).then(r => r.json()).catch(() => null);
-  assert.equal(health?.status, 'healthy', `The API is not running at ${API}`);
-  const seed = await fetch(`${API}/users/1/suggestions`).then(r => r.json());
+  let health;
+  try {
+    health = await getJson('/health');
+  } catch (error) {
+    assert.fail(`Could not reach the API at ${API}/health: ${error.code || ''} ${error.message}`);
+  }
+  assert.equal(health?.status, 'healthy', `The API at ${API}/health answered ${JSON.stringify(health)}`);
+  const seed = await getJson('/users/1/suggestions');
   assert.deepEqual(seed.items.map(item => [item.name, item.mutual]), [['Selam Bekele', 2], ['Dawit Alemu', 1]],
     'The database is not freshly seeded. Run db/reset_demo.sql, then db/seed.sql.');
-  const friends = await fetch(`${API}/users/1/friends`).then(r => r.json());
-  const requests = await fetch(`${API}/users/1/friend-requests`).then(r => r.json());
+  const friends = await getJson('/users/1/friends');
+  const requests = await getJson('/users/1/friend-requests');
   assert.ok(friends.total === 2 && requests.received.length === 2 && requests.sent.length === 0,
     'The database is not freshly seeded. Run db/reset_demo.sql, then db/seed.sql.');
   browser = await chromium.launch();
