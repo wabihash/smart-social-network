@@ -1,4 +1,4 @@
-# Phase 2 Progress Report
+# Progress Report (Phase 2 and Phase 3)
 
 All 9 PRs are merged into `main`. Tagged as `phase-2`.
 
@@ -60,3 +60,65 @@ Search "Ab":
 - Performance testing on large generated datasets
 - Friend requests, notifications and dismissed suggestions
 - Final complexity analysis
+
+The remaining work above was finished in Phase 3 (see below). The GUI was built as a React web app instead of Tkinter.
+
+---
+
+# Phase 3: Integration and Complexity Analysis
+
+Merged into `main` in PR #29.
+
+## What was integrated
+
+| Screen | What it does | Algorithm behind it |
+|---|---|---|
+| 01 to 03 Welcome, Sign up, Log in | accounts stored in Neon, PBKDF2 password hashes | — |
+| 04 Home, 05 People you may know | ranked friend suggestions | BFS depth 2, mutual counting, merge sort |
+| 06 Search | names starting with what you type | Trie prefix search |
+| 07 Why suggested, 08 Mutual friends | the path You → friend → them, and every shared friend | BFS, mutual counting |
+| 09 My friends, 10 Friend requests, 11 Notifications | add, remove, accept, decline; new-suggestion notifications | Graph, custom Queue |
+| 12 My network | you, your friends and people two steps away | Graph, BFS |
+| 13 Dismissed | hide or restore a suggestion | — |
+| 14 Edit profile, 15 Settings | name, bio, email, photo | — |
+| 16 Load data | the loader's cleaning report on the dirty tables in Neon | CSV/DB loader |
+| 17 Performance | times every algorithm at 100 to 10,000 users | all of the above |
+
+The app is a React front end (`frontend/`) talking to a FastAPI back end (`src/api.py`); all data lives in Neon PostgreSQL. See the README for how to run it.
+
+## Test results
+
+| Suite | Command | Result |
+|---|---|---|
+| Python unit and API tests | `python -m unittest discover -s tests -t .` | 196 passed |
+| Frontend tests | `cd frontend && npm test` | 13 passed |
+| End-to-end demo in a real browser, against Neon | `cd frontend && npm run e2e` | 16 of 16 passed |
+
+## Experimental evaluation
+
+`python -m benchmarks.bench_all`, or screen 17 in the app. Random networks with about 5 friendships per user, median of 3 runs:
+
+| Operation | 100 users | 1,000 | 5,000 | 10,000 |
+|---|---|---|---|---|
+| Build the graph | 0.156 ms | 1.72 ms | 12.5 ms | 42.1 ms |
+| Build the trie | 0.090 ms | 0.898 ms | 4.81 ms | 13.0 ms |
+| BFS, two steps | 0.049 ms | 0.038 ms | 0.058 ms | 0.037 ms |
+| Count mutual friends | 0.040 ms | 0.095 ms | 0.166 ms | 0.074 ms |
+| Merge sort candidates | 0.052 ms | 0.164 ms | 0.197 ms | 0.135 ms |
+| Trie prefix search | 0.024 ms | 0.422 ms | 1.30 ms | 2.36 ms |
+| Full recommendation | 0.126 ms | 0.366 ms | 0.597 ms | 0.248 ms |
+
+(Measured on one machine; numbers differ slightly on each run and laptop.)
+
+## Comparison and interpretation
+
+- Building the graph and the trie touch every user and friendship, so they grow with the network, as O(V + E) and O(L) predict.
+- BFS, mutual counting and the full recommendation only visit one user's friends and friends of friends. With about 5 friends per user that neighbourhood stays the same size, so the time stays under 1 ms at every network size.
+- Trie search grew about 100× for 100× more users, although its worst case is O(P + K + R²). The benchmark names come out of the trie already in order, which is the best case of the insertion sort, O(R).
+
+## Limitations and improvements
+
+- **Bottleneck: the database, not the algorithms.** The algorithms take under 1 ms, but each click first took 2 to 8 seconds, because every API call made several round trips to Neon. Fix: read results are kept in memory for 10 seconds and emptied on every change; reads skip BEGIN/COMMIT. Repeat calls went from seconds to under 0.01 s.
+- Neon puts the database to sleep after about 5 minutes; waking took about 12 s. Fix: the API sends a tiny query every 4 minutes while it runs.
+- The graph is rebuilt from the database for each uncached request, O(V + E). For a much larger network it should be kept in memory and updated on each change.
+- The bubble sort in mutual counting (O(d²) per candidate) and the insertion sort in trie search (O(R²)) could be replaced by the project's merge sort.
