@@ -42,3 +42,11 @@ BEGIN
             CHECK (char_length(name) <= 200) NOT VALID;
     END IF;
 END $$;
+
+-- Dismissed suggestions: a user hid this person from their recommendations.
+CREATE TABLE IF NOT EXISTS public.dismissed (
+    user_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    dismissed_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    CONSTRAINT dismissed_pkey PRIMARY KEY (user_id, dismissed_id),
+    CONSTRAINT dismissed_no_self CHECK (user_id <> dismissed_id)
+);

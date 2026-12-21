@@ -133,10 +133,71 @@ def _report_json(report):
 @app.get("/cleaning-report")
 def cleaning_report():
     try:
-   _, _, user_report, frienship_report = load_network(dirty=True)
-     return {
+        _, _, user_report, friendship_report = load_network(dirty=True)
+
+        return {
             "users": _report_json(user_report),
             "friendships": _report_json(friendship_report),
         }
     except (ValueError, RuntimeError) as error:
         raise HTTPException(status_code=500, detail=str(error))
+
+
+# Why a user is suggested: connection path + shared friends
+@app.get("/why-suggested")
+def get_why_suggested(
+    user_id: int = Query(gt=0),
+    candidate_id: int = Query(gt=0)
+):
+    try:
+        user = database.get_user(user_id)
+        candidate = database.get_user(candidate_id)
+        if user is None:
+            raise HTTPException(status_code=404, detail="User not found")
+        if candidate is None:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+
+        shared = database.get_mutual_friends(user_id, candidate_id) or []
+
+        path = [user_id]
+        path_names = [user["name"]]
+        if shared:
+            first = shared[0]
+            path.append(first["id"])
+            path_names.append(first["name"])
+        path.append(candidate_id)
+        path_names.append(candidate["name"])
+
+        return {
+            "user_id": user_id,
+            "candidate_id": candidate_id,
+            "path": path,
+            "path_names": path_names,
+            "shared_friends": shared,
+        }
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+# Dismissed suggestions for a user
+@app.get("/dismissed")
+def get_dismissed(user_id: int = Query(gt=0)):
+    try:
+        user = database.get_user(user_id)
+        if user is None:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        dismissed_ids = database.list_dismissed(user_id)
+        dismissed = []
+        for did in dismissed_ids:
+            person = database.get_user(did)
+            if person is not None:
+                dismissed.append({"id": did, "name": person["name"]})
+
+        return {"dismissed": dismissed}
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
