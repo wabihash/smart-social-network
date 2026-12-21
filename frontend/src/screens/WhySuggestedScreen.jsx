@@ -25,7 +25,7 @@ export default function WhySuggestedScreen({ user, candidateId, photoVersion }) 
   const more = data ? data.shared_friends.length - shown.length : 0;
   return (
     <>
-      <BackHeader title="" back="history" />
+      <BackHeader title="" back="05" />
       <Message>{error}</Message>
       {!data && !error && <p className="ss-muted ss-loading">Loading…</p>}
       {data && (

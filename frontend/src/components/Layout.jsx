@@ -6,11 +6,29 @@ export function go(screen, param) {
   window.location.hash = param ? `#${screen}/${param}` : `#${screen}`;
 }
 
+// The screens visited in this tab, so the back arrow returns to the screen
+// you actually came from (Home, the menu, a notification...). If you opened
+// a screen directly, for example after a refresh, there is nothing to go back
+// to, so the arrow goes to that screen's usual parent instead.
+const trail = typeof window === 'undefined' ? [] : [window.location.hash];
+if (typeof window !== 'undefined') {
+  window.addEventListener('hashchange', () => {
+    const hash = window.location.hash;
+    if (trail.length > 1 && trail[trail.length - 2] === hash) trail.pop();
+    else if (trail[trail.length - 1] !== hash) trail.push(hash);
+  });
+}
+
+export function goBack(fallback = '04') {
+  if (trail.length > 1) window.history.back();
+  else go(fallback);
+}
+
 // Back arrow plus a title, used on every inner screen.
 export function BackHeader({ title, back = '04', action = null }) {
   return (
     <header className="ss-back-header">
-      <button className="ss-icon-button" onClick={() => (back === 'history' ? window.history.back() : go(back))} aria-label="Back">
+      <button className="ss-icon-button" onClick={() => goBack(back)} aria-label="Back">
         <Icon name="back" />
       </button>
       <h1>{title}</h1>

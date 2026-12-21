@@ -318,6 +318,61 @@ test('the menu on the left reaches every screen and marks the open one', async (
   await page.goBack();
 });
 
+test('the back arrow returns to the screen you came from', async () => {
+  const back = async expected => {
+    await page.click('[aria-label="Back"]');
+    await page.waitForURL(new RegExp(`#${expected}$`));
+  };
+  await logOut();
+  await logIn('abel@example.com');
+  // Home bell, then back: Home again, not Settings.
+  await page.click('.ss-bell');
+  await page.waitForURL(/#11$/);
+  await back('04');
+  // Settings, Notifications, back: Settings.
+  await page.click('#ss-menu a.ss-side-item:has-text("Settings")');
+  await page.waitForURL(/#15$/);
+  await page.click('.ss-screen a[href="#11"]');
+  await page.waitForURL(/#11$/);
+  await back('15');
+  // Every Settings row opens its screen and comes back to Settings.
+  for (const hash of ['14', '09', '10', '11', '13', '12', '16', '17']) {
+    await page.click(`.ss-screen a[href="#${hash}"]`);
+    await page.waitForURL(new RegExp(`#${hash}$`));
+    await back('15');
+  }
+  // Menu to Performance, then back: wherever you were (Settings).
+  await page.click('#ss-menu a.ss-side-item:has-text("Performance")');
+  await page.waitForURL(/#17$/);
+  await back('15');
+  // Suggestions, Why suggested, Mutual friends, and back twice.
+  await page.click('#ss-menu a.ss-side-item:has-text("People you may know")');
+  await page.waitForURL(/#05$/);
+  await settle();
+  await page.click('.ss-top-person');
+  await page.waitForURL(/#07\/\d+$/);
+  await settle();
+  await page.click('.ss-more');
+  await page.waitForURL(/#08\/\d+$/);
+  await page.click('[aria-label="Back"]');
+  await page.waitForURL(/#07\/\d+$/);
+  await back('05');
+  // Home "See all" links and the search box, and back to Home.
+  await page.click('#ss-menu a.ss-side-item:has-text("Home")');
+  await page.waitForURL(/#04$/);
+  await settle();
+  for (const hash of ['09', '05', '06']) {
+    await page.click(`.ss-home a[href="#${hash}"] >> nth=0`);
+    await page.waitForURL(new RegExp(`#${hash}$`));
+    await back('04');
+  }
+  // Opened directly (after a refresh) there is no history: go to the usual parent.
+  await page.goto(`${APP}#11`);
+  await page.reload();
+  await settle();
+  await back('15');
+});
+
 test('a screen opened again appears at once, from memory', async () => {
   await open('09');
   await page.waitForSelector('.ss-person-row');
