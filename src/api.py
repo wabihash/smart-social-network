@@ -124,8 +124,8 @@ def _report_json(report):
     return {
         "loaded": report["loaded"],
         "skipped": [
-            {"line": line, "reason": reason}
-            for line, reason in report["skipped"]
+            {"row_id": row_id, "reason": reason}
+            for row_id, reason in report["skipped"]
         ],
     }
 
@@ -245,3 +245,4 @@ def get_user_network(user_id: int = Path(gt=0)):
         raise
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+# Cleaning report for screen 16: the dirty tables and what the loader skipped

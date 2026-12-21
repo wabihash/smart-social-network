@@ -12,7 +12,7 @@ test('the sample graph recommends friend-of-friend candidates by shared friends'
 test('the prototype exposes every assigned screen number', async () => {
   const app = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
   const screens = [...app.matchAll(/\{ id: '(\d+)', name: '([^']+)'/g)].map(match => [match[1], match[2]]);
-  assert.deepEqual(screens, [['01', 'Welcome'], ['02', 'Sign up'], ['03', 'Log in'], ['04', 'Suggestions'], ['05', 'Ranked suggestions'], ['06', 'Search'], ['07', 'Why suggested'], ['09', 'Friends'], ['10', 'Requests'], ['11', 'Notifications'], ['12', 'My network'], ['13', 'Dismissed'], ['14', 'Profile']]);
+  assert.deepEqual(screens, [['01', 'Welcome'], ['02', 'Sign up'], ['03', 'Log in'], ['04', 'Suggestions'], ['05', 'Ranked suggestions'], ['06', 'Search'], ['07', 'Why suggested'], ['09', 'Friends'], ['10', 'Requests'], ['11', 'Notifications'], ['12', 'My network'], ['13', 'Dismissed'], ['14', 'Profile'], ['16', 'Cleaning report']]);
 });
 
 test('friend changes update the recommendation candidates', () => {
