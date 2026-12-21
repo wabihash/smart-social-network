@@ -8,6 +8,8 @@ from src import database
 from src.loader import load_network
 from src.main import load_database_structures, recommend
 from src.queue import Queue
+from src.bfs import bfs_depth2
+from src.mutual import count_mutuals
 
 app = FastAPI(
     title="Smart Social Network API",
@@ -213,26 +215,33 @@ def health_check():
     }
 
 
-# Search users by name prefix
+# Search users by name prefix (screen 06), answered from the Trie.
 # Keep this route before /users/{user_id}.
 @app.get("/users/search")
 def search_users(
-    prefix: str = Query(min_length=1),
+    prefix: str = Query(min_length=1, max_length=200),
+    user_id: int | None = Query(default=None, gt=0),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0)
 ):
-    try:
-        items = database.search_users_by_prefix(prefix, limit, offset)
-        total = database.count_users_by_prefix(prefix)
-
-        return {
-            "items": items,
-            "limit": limit,
-            "offset": offset,
-            "total": total
-        }
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
+    users, graph, trie = load_database_structures()
+    matches = trie.starts_with(prefix.strip())
+    photos = database.users_with_photo()
+    my_friends = graph.friends_of(user_id) if user_id is not None else set()
+    items = []
+    for name, uid in matches[offset:offset + limit]:
+        if user_id is None:
+            relation = "none"
+        elif uid == user_id:
+            relation = "you"
+        elif uid in my_friends:
+            relation = "friend"
+        else:
+            relation = "none"
+        mutual = 0 if relation == "you" or user_id is None else len(my_friends & graph.friends_of(uid))
+        items.append({"id": uid, "name": name, "has_photo": uid in photos,
+                      "relation": relation, "mutual": mutual})
+    return {"items": items, "limit": limit, "offset": offset, "total": len(matches)}
 
 
 # List all users
@@ -358,6 +367,21 @@ def _report_json(report):
     }
 
 
+def _report_summary(user_report, friendship_report):
+    def count(report, start):
+        return sum(1 for _, reason in report["skipped"] if reason.startswith(start))
+    return {
+        "user_rows": user_report["loaded"] + len(user_report["skipped"]),
+        "users_loaded": user_report["loaded"],
+        "friendship_rows": friendship_report["loaded"] + len(friendship_report["skipped"]),
+        "friendships_loaded": friendship_report["loaded"],
+        "duplicate_friendships": count(friendship_report, "duplicate friendship"),
+        "self_links": count(friendship_report, "self-link"),
+        "unknown_ids": count(friendship_report, "unknown user id"),
+        "blank_names": count(user_report, "blank name"),
+    }
+
+
 @app.get("/cleaning-report")
 def cleaning_report():
     try:
@@ -366,47 +390,45 @@ def cleaning_report():
         return {
             "users": _report_json(user_report),
             "friendships": _report_json(friendship_report),
+            "summary": _report_summary(user_report, friendship_report),
         }
     except (ValueError, RuntimeError) as error:
         raise HTTPException(status_code=500, detail=str(error))
 
 
-# Why a user is suggested: connection path + shared friends
+# Why a user is suggested (screens 07 and 08): BFS finds the candidate two
+# steps away, count_mutuals lists the shared friends.
 @app.get("/why-suggested")
 def get_why_suggested(
     user_id: int = Query(gt=0),
     candidate_id: int = Query(gt=0)
 ):
-    try:
-        user = database.get_user(user_id)
-        candidate = database.get_user(candidate_id)
-        if user is None:
-            raise HTTPException(status_code=404, detail="User not found")
-        if candidate is None:
-            raise HTTPException(status_code=404, detail="Candidate not found")
+    users, graph, _ = load_database_structures()
+    if user_id not in users:
+        raise HTTPException(status_code=404, detail="User not found")
+    if candidate_id not in users:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    friends, candidates = bfs_depth2(graph, user_id)
+    if candidate_id == user_id or candidate_id in friends:
+        raise HTTPException(status_code=400, detail="That person is already your friend")
+    if candidate_id not in candidates:
+        raise HTTPException(status_code=400, detail="That person is not two steps away from you")
 
-        shared = database.get_mutual_friends(user_id, candidate_id) or []
-
-        path = [user_id]
-        path_names = [user["name"]]
-        if shared:
-            first = shared[0]
-            path.append(first["id"])
-            path_names.append(first["name"])
-        path.append(candidate_id)
-        path_names.append(candidate["name"])
-
-        return {
-            "user_id": user_id,
-            "candidate_id": candidate_id,
-            "path": path,
-            "path_names": path_names,
-            "shared_friends": shared,
-        }
-    except HTTPException:
-        raise
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
+    photos = database.users_with_photo()
+    shared_ids = count_mutuals(graph, user_id, [candidate_id])[candidate_id]
+    shared = [_person(fid, users, photos) for fid in shared_ids]
+    shared.sort(key=lambda person: person["name"].lower())
+    first = shared[0]
+    return {
+        "user_id": user_id,
+        "candidate_id": candidate_id,
+        "candidate": _person(candidate_id, users, photos),
+        "path": [user_id, first["id"], candidate_id],
+        "path_names": [users[user_id], first["name"], users[candidate_id]],
+        "mutual": len(shared),
+        "shared_friends": shared,
+        "requested": candidate_id in database.pending_request_targets(user_id),
+    }
 
 
 # Dismissed suggestions for a user
@@ -446,28 +468,26 @@ def update_user_profile(user_id: int = Path(gt=0), body: ProfileBody = ...):
         raise
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
-# Two-hop network for the My network screen (screen 12)
+# Two-hop network for the My network screen (screen 12), from the Graph
+# adjacency list: me, my friends, and the people two steps away.
 @app.get("/users/{user_id}/network")
 def get_user_network(user_id: int = Path(gt=0)):
-    try:
-        user = database.get_user(user_id)
-        if user is None:
-            raise HTTPException(status_code=404, detail="User not found")
-
-        users, edges = database.load_two_hop_network(user_id)
-
-        # Convert {id: name} dict to list of {id, name}
-        nodes = [{"id": uid, "name": name} for uid, name in users.items()]
-        # Convert edge tuples to {a, b}
-        edge_list = [{"a": a, "b": b} for a, b in edges]
-
-        return {
-            "user_id": user_id,
-            "nodes": nodes,
-            "edges": edge_list,
-        }
-    except HTTPException:
-        raise
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
-# Cleaning report for screen 16: the dirty tables and what the loader skipped
+    users, graph, _ = load_database_structures()
+    if user_id not in users:
+        raise HTTPException(status_code=404, detail="User not found")
+    friends, candidates = bfs_depth2(graph, user_id)
+    photos = database.users_with_photo()
+    shown = {user_id} | friends | candidates
+    nodes = [_person(uid, users, photos) for uid in sorted(shown)]
+    edges = []
+    for uid in sorted(shown):
+        for other in sorted(graph.friends_of(uid)):
+            if uid < other and other in shown:
+                edges.append({"a": uid, "b": other})
+    return {
+        "user_id": user_id,
+        "nodes": nodes,
+        "edges": edges,
+        "friends": sorted(friends),
+        "candidates": sorted(candidates),
+    }

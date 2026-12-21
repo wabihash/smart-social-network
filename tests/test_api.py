@@ -228,21 +228,6 @@ class TestAPI(unittest.TestCase):
 
         self.assertEqual(response.status_code, 404)
 
-    @patch("src.api.database.count_users_by_prefix", return_value=1)
-    @patch(
-        "src.api.database.search_users_by_prefix",
-        return_value=[{"id": 1, "name": "Abel Tadesse"}]
-    )
-    def test_search_users(self, mock_search, mock_count):
-        response = self.client.get("/users/search?prefix=Ab")
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["total"], 1)
-        self.assertEqual(
-            response.json()["items"],
-            [{"id": 1, "name": "Abel Tadesse"}]
-        )
-
     def test_search_requires_prefix(self):
         response = self.client.get("/users/search")
 

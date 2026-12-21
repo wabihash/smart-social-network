@@ -18,12 +18,58 @@ python -m pip install -r requirements.txt
 
 1. Copy `.env.example` to `.env` in the project root.
 2. Put your Neon connection URL in `.env` as `DATABASE_URL=...`.
-3. In the Neon SQL Editor, run `db/schema.sql` to create/upgrade the application tables and indexes (`users`, `friendships`, `friend_requests`, and `notifications`). It is safe to rerun.
-4. Run `db/seed.sql` if you want the five sample users, friendships, and example social-feature records. It is safe to rerun.
+3. In the Neon SQL Editor (or with `psql`), run these files in order: `db/schema.sql`, `db/dirty_schema.sql`, `db/seed.sql`, `db/dirty_seed.sql`. All are safe to rerun.
+4. The seed has eight demo users (`abel@example.com` ... `abraham@example.com`). Their shared demo password is given separately and is not stored in the repository.
+5. To reset the demo before a presentation, run `db/reset_demo.sql`, then `db/seed.sql`.
 
 Never commit `.env`. Share the real connection URL with teammates privately; commit only `.env.example`.
 
-## Run the application
+## Run the app (API + screens)
+
+Both parts must run at the same time, each in its own terminal, from the project root.
+
+1. Backend API (needs `DATABASE_URL`):
+
+   ```powershell
+   .venv\Scripts\python -m uvicorn src.api:app --reload --port 8000
+   ```
+
+   Check it at http://localhost:8000/health. The interactive endpoint list is at http://localhost:8000/docs.
+
+2. React screens:
+
+   ```powershell
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+   Open http://localhost:5173. If every screen says "Failed to fetch", the API in step 1 is not running.
+
+## API endpoints
+
+| Method | Path | Screen | Notes |
+| --- | --- | --- | --- |
+| POST | `/auth/signup` | 02 | `{name, email, password}`; 409 if the email exists |
+| POST | `/auth/login` | 03 | `{email, password}`; 401 "Wrong email or password" |
+| GET / PUT | `/users/{id}` | 14 | profile `{name, bio, email}`; never returns the password hash |
+| PUT / GET / DELETE | `/users/{id}/photo` | 14 | JPEG or PNG data URL, at most 300 KB |
+| GET | `/users/{id}/suggestions` | 04, 05 | BFS depth 2, mutual counts, merge sort; dismissed people removed |
+| POST / DELETE | `/dismissed`, `/dismissed/{id}/{dismissed_id}` | 05, 13 | dismiss and undo |
+| GET | `/dismissed?user_id=` | 13 | with mutual counts |
+| GET | `/users/search?prefix=&user_id=` | 06 | answered from the Trie; relation and mutual per person |
+| GET | `/why-suggested?user_id=&candidate_id=` | 07, 08 | BFS path and shared friends |
+| GET | `/users/{id}/friends` | 04, 09 | with mutual counts |
+| POST / DELETE | `/users/{id}/friends/{friend_id}` | 09 | direct add and remove |
+| POST | `/friend-requests` | 04, 05, 06, 07 | sends a request and a notification |
+| GET | `/users/{id}/friend-requests` | 10 | received and sent, in queue order |
+| PUT | `/friend-requests/{request_id}` | 10 | `{status: accepted or declined}` |
+| GET | `/users/{id}/notifications` | 11 | newest first, with unread count |
+| PUT | `/users/{id}/notifications/read-all` | 11 | |
+| GET | `/users/{id}/network` | 12 | nodes, edges, friends and candidates from the Graph |
+| GET | `/cleaning-report` | 16 | dirty tables, skipped rows and summary counts |
+
+## Run the terminal menu
 
 Run from the folder containing `src`, `db`, and `data`:
 
