@@ -32,3 +32,6 @@ export function updateUser(userId, name) {
     return r.json();
   });
 }
+export function getNetwork(userId) {
+  return get(`/users/${userId}/network`);
+}

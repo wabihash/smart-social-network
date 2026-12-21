@@ -4,6 +4,7 @@ import SearchScreen from './screens/SearchScreen';
 import WhySuggestedScreen from './screens/WhySuggestedScreen';
 import DismissedScreen from './screens/DismissedScreen';
 import ProfileScreen from './screens/ProfileScreen';
+import NetworkScreen from './screens/NetworkScreen';
 
 const screens = [
   { id: '01', name: 'Welcome', public: true },
@@ -16,6 +17,7 @@ const screens = [
   { id: '09', name: 'Friends' },
   { id: '10', name: 'Requests' },
   { id: '11', name: 'Notifications' },
+  { id: '12', name: 'My network' },
   { id: '13', name: 'Dismissed' },
   { id: '14', name: 'Profile' },
 ];
@@ -156,6 +158,7 @@ export default function App() {
     if (screen === '09') return <FriendsScreen friends={friends} setFriends={setFriends} />;
     if (screen === '10') return <RequestsScreen friends={friends} setFriends={setFriends} sentRequests={sentRequests} setSentRequests={setSentRequests} />;
     if (screen === '11') return <NotificationsScreen />;
+    if (screen === '12') return <NetworkScreen />;
     if (screen === '13') return <DismissedScreen />;
     if (screen === '14') return <ProfileScreen />;
     return null;
