@@ -6,6 +6,8 @@ from src.password_utils import hash_password, verify_password
 from fastapi.middleware.cors import CORSMiddleware
 from src import database
 from src.loader import load_network
+from src.main import load_database_structures, recommend
+from src.queue import Queue
 
 app = FastAPI(
     title="Smart Social Network API",
@@ -41,6 +43,67 @@ class ProfileBody(BaseModel):
 
 class PhotoBody(BaseModel):
     photo: str
+
+class DismissBody(BaseModel):
+    user_id: int
+    dismissed_id: int
+
+class FriendRequestBody(BaseModel):
+    from_id: int
+    to_id: int
+
+def _person(uid, users, photos):
+    return {"id": uid, "name": users[uid], "has_photo": uid in photos}
+
+@app.get("/users/{user_id}/suggestions")
+def suggestions(user_id: int, limit: int = Query(default=10, ge=1, le=50)):
+    users, graph, _ = load_database_structures()
+    if user_id not in users: raise HTTPException(404, "User not found")
+    dismissed=set(database.list_dismissed(user_id)); requested=database.pending_request_targets(user_id); photos=database.users_with_photo()
+    items=[]
+    for cid,name,count,shared in recommend(graph,user_id,len(users)):
+        if cid in dismissed: continue
+        item=_person(cid,users,photos); item.update(mutual=count, shared=[_person(s,users,photos) | {"has_photo": False} for s in shared], requested=cid in requested); items.append(item)
+        if len(items)>=limit: break
+    return {"items":items}
+
+@app.post("/dismissed",status_code=201)
+def dismiss(body: DismissBody):
+    if body.user_id==body.dismissed_id: raise HTTPException(400,"Cannot dismiss yourself")
+    if database.get_user(body.user_id) is None or database.get_user(body.dismissed_id) is None: raise HTTPException(404,"User not found")
+    if not database.dismiss_user(body.user_id,body.dismissed_id): raise HTTPException(409,"Already dismissed")
+    return {"user_id":body.user_id,"dismissed_id":body.dismissed_id}
+
+@app.delete("/dismissed/{user_id}/{dismissed_id}",status_code=204)
+def undo_dismiss_route(user_id:int,dismissed_id:int):
+    if not database.undo_dismiss(user_id,dismissed_id): raise HTTPException(404,"Dismissal not found")
+    return Response(status_code=204)
+
+@app.post("/friend-requests",status_code=201)
+def send_friend_request(body: FriendRequestBody):
+    if body.from_id==body.to_id: raise HTTPException(400,"Cannot request yourself")
+    if database.get_user(body.from_id) is None or database.get_user(body.to_id) is None: raise HTTPException(404,"User not found")
+    if database.are_friends(body.from_id,body.to_id): raise HTTPException(409,"Already friends")
+    try: rid=database.create_friend_request(body.from_id,body.to_id)
+    except Exception as exc:
+        if database._sqlstate(exc)=="23505": raise HTTPException(409,"A request is already pending")
+        raise
+    return {"id":rid,"status":"pending"}
+
+@app.get("/users/{user_id}/friend-requests")
+def user_friend_requests(user_id:int):
+    users,graph,_=load_database_structures()
+    if user_id not in users: raise HTTPException(404,"User not found")
+    received,sent=database.list_friend_requests(user_id); photos=database.users_with_photo()
+    rq=Queue(); sq=Queue()
+    for row in received: rq.enqueue(row)
+    for row in sent: sq.enqueue(row)
+    rec=[]; out=[]
+    while not rq.is_empty():
+        rid,uid,name,created=rq.dequeue(); rec.append({"id":rid,"from":_person(uid,users,photos),"mutual":len(set(graph.friends_of(uid)) & set(graph.friends_of(user_id))),"created_at":created})
+    while not sq.is_empty():
+        rid,uid,status,created=sq.dequeue(); out.append({"id":rid,"to":_person(uid,users,photos),"status":status,"created_at":created})
+    return {"received":rec,"sent":out}
 
 _DUMMY_HASH = hash_password("fixed-dummy-password")
 

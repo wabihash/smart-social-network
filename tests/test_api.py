@@ -11,6 +11,48 @@ class TestAPI(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
 
+    @patch("src.api.database.users_with_photo", return_value={5})
+    @patch("src.api.database.pending_request_targets", return_value={5})
+    @patch("src.api.database.list_dismissed", return_value=[])
+    @patch("src.api.load_database_structures")
+    def test_suggestions_from_algorithm(self, load, dismissed, pending, photos):
+        from src.graph import Graph
+        graph=Graph()
+        users={i:str(i) for i in range(1,6)}
+        for i,n in users.items(): graph.add_user(i,n)
+        graph.add_friendship(1,2); graph.add_friendship(2,4); graph.add_friendship(1,3); graph.add_friendship(3,5)
+        load.return_value=(users,graph,None)
+        r=self.client.get('/users/1/suggestions')
+        self.assertEqual([x['id'] for x in r.json()['items']],[4,5])
+        self.assertTrue(r.json()['items'][1]['requested'])
+
+    @patch("src.api.database.get_user", return_value={"id":1})
+    @patch("src.api.database.dismiss_user", return_value=True)
+    def test_dismiss_and_conflict(self, dismiss, get):
+        self.assertEqual(self.client.post('/dismissed',json={"user_id":1,"dismissed_id":2}).status_code,201)
+        dismiss.return_value=False
+        self.assertEqual(self.client.post('/dismissed',json={"user_id":1,"dismissed_id":2}).status_code,409)
+
+    @patch("src.api.database.undo_dismiss", return_value=True)
+    def test_undo_dismiss(self, undo):
+        self.assertEqual(self.client.delete('/dismissed/1/2').status_code,204)
+
+    @patch("src.api.database.are_friends", return_value=False)
+    @patch("src.api.database.create_friend_request", return_value=8)
+    @patch("src.api.database.get_user", return_value={"id":1})
+    def test_send_request(self, get, create, friends):
+        self.assertEqual(self.client.post('/friend-requests',json={"from_id":1,"to_id":2}).json(),{"id":8,"status":"pending"})
+
+    @patch("src.api.database.users_with_photo", return_value=set())
+    @patch("src.api.database.list_friend_requests", return_value=([(7,2,'Two','old')],[]))
+    @patch("src.api.load_database_structures")
+    def test_requests_queued_oldest_first(self, load, rows, photos):
+        from src.graph import Graph
+        graph=Graph(); graph.add_user(1,'One'); graph.add_user(2,'Two')
+        load.return_value=({1:'One',2:'Two'},graph,None)
+        r=self.client.get('/users/1/friend-requests')
+        self.assertEqual(r.json()['received'][0]['id'],7)
+
     def test_home(self):
         response = self.client.get("/")
 

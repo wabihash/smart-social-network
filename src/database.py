@@ -544,6 +544,52 @@ def list_dismissed(user_id: int) -> list[int]:
             )
             return [row[0] for row in cur.fetchall()]
 
+def users_with_photo() -> set[int]:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id FROM public.users WHERE photo IS NOT NULL")
+            return {row[0] for row in cur.fetchall()}
+
+def pending_request_targets(user_id: int) -> set[int]:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT to_id FROM public.friend_requests WHERE from_id=%s AND status='pending'", (user_id,))
+            return {row[0] for row in cur.fetchall()}
+
+def dismiss_user(user_id: int, dismissed_id: int) -> bool:
+    try:
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("INSERT INTO public.dismissed(user_id,dismissed_id) VALUES(%s,%s) ON CONFLICT DO NOTHING RETURNING user_id", (user_id,dismissed_id))
+                return cur.fetchone() is not None
+    except Exception as exc:
+        if _sqlstate(exc) in {"23503", "23514"}: return False
+        raise
+
+def undo_dismiss(user_id: int, dismissed_id: int) -> bool:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM public.dismissed WHERE user_id=%s AND dismissed_id=%s", (user_id,dismissed_id))
+            return cur.rowcount > 0
+
+def create_friend_request(from_id: int, to_id: int) -> int:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO public.friend_requests(from_id,to_id) VALUES(%s,%s) RETURNING id", (from_id,to_id))
+            rid=cur.fetchone()[0]
+            cur.execute("SELECT name FROM public.users WHERE id=%s", (from_id,)); name=cur.fetchone()[0]
+            cur.execute("INSERT INTO public.notifications(user_id,message,actor_id) VALUES(%s,%s,%s)", (to_id,f"{name} sent you a friend request.",from_id))
+            return rid
+
+def list_friend_requests(user_id: int) -> tuple[list, list]:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT fr.id,fr.from_id,u.name,fr.created_at FROM public.friend_requests fr JOIN public.users u ON u.id=fr.from_id WHERE fr.to_id=%s AND fr.status='pending' ORDER BY fr.created_at", (user_id,))
+            received=cur.fetchall()
+            cur.execute("SELECT id,to_id,status,created_at FROM public.friend_requests WHERE from_id=%s AND status='pending' ORDER BY created_at", (user_id,))
+            sent=cur.fetchall()
+    return received,sent
+
 
 def average_friends() -> float:
     with _connect() as conn:

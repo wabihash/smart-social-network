@@ -19,6 +19,7 @@ Thumbs.db
 
 # Local secrets / settings
 .env
+api-uvicorn.*
 .claude/settings.local.json
 
 # Demo output backups (not committed)
