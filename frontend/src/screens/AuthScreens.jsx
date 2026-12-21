@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { login, signup } from '../api.js';
-import { BackHeader, Message, Phone, go } from '../components/Layout.jsx';
+import { BackHeader, Message, Shell, go } from '../components/Layout.jsx';
 
 // Screen 01: the dark green welcome screen with the small network drawing.
 export function WelcomeScreen() {
   const dots = [[60, 70], [150, 40], [235, 85], [110, 150], [205, 170], [285, 150], [40, 190], [160, 235]];
   const lines = [[0, 1], [1, 2], [0, 3], [1, 3], [3, 4], [2, 4], [2, 5], [4, 5], [0, 6], [3, 6], [4, 7], [3, 7]];
   return (
-    <Phone dark>
+    <Shell dark>
       <div className="ss-welcome">
         <svg className="ss-welcome-art" viewBox="0 0 320 270" aria-hidden="true">
           {lines.map(([a, b]) => <line key={`${a}-${b}`} x1={dots[a][0]} y1={dots[a][1]} x2={dots[b][0]} y2={dots[b][1]} />)}
@@ -22,7 +22,7 @@ export function WelcomeScreen() {
           <button className="ss-button ss-button-ghost" onClick={() => go('03')}>I already have an account</button>
         </div>
       </div>
-    </Phone>
+    </Shell>
   );
 }
 
@@ -53,7 +53,7 @@ function AuthForm({ mode, onSignedIn }) {
   }
 
   return (
-    <Phone>
+    <Shell>
       <BackHeader title="" back="01" />
       <div className="ss-auth">
         <h1>{isSignup ? 'Create your account' : 'Welcome back'}</h1>
@@ -81,7 +81,7 @@ function AuthForm({ mode, onSignedIn }) {
           <a href={isSignup ? '#03' : '#02'}>{isSignup ? 'Log in' : 'Create an account'}</a>
         </p>
       </div>
-    </Phone>
+    </Shell>
   );
 }
 

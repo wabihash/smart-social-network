@@ -63,8 +63,8 @@ This part is for anyone trying the app, no programming needed. Start the API and
 5. **Search** finds people as you type the start of their name, for example "Ab".
 6. **Friends and requests.** *My friends* lists your friends (use *…* to remove one). *Friend requests* lets you accept or decline. *Notifications* tells you when someone added or accepted you.
 7. **My network** draws you, your friends (solid lines) and people two steps away (dashed lines).
-8. **Profile** (bottom bar) opens Settings, where *Edit profile* changes your bio and photo and *Log out* signs you out.
-9. **☰ Menu** (bottom right) opens a side menu with every screen, including *Load data*, which shows how messy data was cleaned, and *Performance*, where *Run benchmark* times each algorithm.
+8. **Edit profile** changes your bio and photo. *Settings* and the bottom of the menu have *Log out*.
+9. **The menu on the left** is always there and reaches every screen, including *Load data*, which shows how messy data was cleaned, and *Performance*, where *Run benchmark* times each algorithm.
 
 To put the demo data back to the start, run `.venv\Scripts\python -m src.reset_demo`.
 
@@ -123,7 +123,7 @@ npm test
 
 ### End-to-end test (the whole demo in a real browser)
 
-`frontend/e2e/demo.e2e.mjs` runs the demo from the build plan against the real API, the real database and the real screens: cleaning report, sign up, log in, edit profile and photo, suggestions, dismiss and undo, why suggested, search, my network, my friends, friend requests, notifications and the bottom bar. It changes the data, so reset the database before every run.
+`frontend/e2e/demo.e2e.mjs` runs the demo from the build plan against the real API, the real database and the real screens: cleaning report, sign up, log in, edit profile and photo, suggestions, dismiss and undo, why suggested, search, my network, my friends, friend requests, notifications, performance and the menu on the left. It changes the data, so reset the database before every run.
 
 One-time setup, in `frontend/`:
 
