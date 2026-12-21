@@ -16,3 +16,6 @@ INSERT INTO public.friendships (user_id_1, user_id_2) VALUES
     (3, 4),
     (2, 5)
 ON CONFLICT (user_id_1, user_id_2) DO NOTHING;
+INSERT INTO public.dismissed (user_id, dismissed_id) VALUES
+    (1, 5)
+ON CONFLICT DO NOTHING;
