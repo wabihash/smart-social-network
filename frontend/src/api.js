@@ -25,8 +25,10 @@ export function getUser(userId) {
 }
 
 export function updateUser(userId, name) {
-  return fetch(`${API_BASE}/users/${userId}?name=${encodeURIComponent(name)}`, {
+  return fetch(`${API_BASE}/users/${userId}`, {
     method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
   }).then((r) => {
     if (!r.ok) throw new Error(`updateUser failed: ${r.status}`);
     return r.json();

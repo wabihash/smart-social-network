@@ -228,12 +228,79 @@ def load_network_from_database():
 # ---------------------------------------------------------------------------
 
 def get_user(user_id: int) -> Optional[dict]:
-    """Return one user as {id, name}, or None when the ID does not exist."""
+    """Return public profile fields, or None when the ID does not exist."""
     with _connect() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT id, name FROM public.users WHERE id = %s", (user_id,))
+            cur.execute("SELECT id, name, email, bio, photo IS NOT NULL FROM public.users WHERE id = %s", (user_id,))
             row = cur.fetchone()
-    return {"id": row[0], "name": row[1]} if row else None
+    return {"id": row[0], "name": row[1], "email": row[2], "bio": row[3], "has_photo": row[4]} if row else None
+
+
+class EmailTakenError(ValueError):
+    pass
+
+
+def create_account(name: str, email: str, password_hash: str) -> dict:
+    name = _clean_name(name)
+    email = email.strip().lower()
+    try:
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("INSERT INTO public.users (name, email, password_hash) VALUES (%s, %s, %s) RETURNING id, name, email", (name, email, password_hash))
+                row = cur.fetchone()
+    except Exception as exc:
+        if _sqlstate(exc) == "23505" and getattr(exc, "diag", None) and exc.diag.constraint_name == "users_email_lower_idx":
+            raise EmailTakenError("That email already has an account") from exc
+        raise
+    return {"id": row[0], "name": row[1], "email": row[2], "bio": None, "has_photo": False}
+
+
+def get_login_row(email: str) -> Optional[dict]:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id, name, email, bio, photo IS NOT NULL, password_hash FROM public.users WHERE lower(email) = lower(%s)", (email.strip(),))
+            row = cur.fetchone()
+    return {"id": row[0], "name": row[1], "email": row[2], "bio": row[3], "has_photo": row[4], "password_hash": row[5]} if row else None
+
+
+def update_profile(user_id: int, name: str, bio: Optional[str], email: Optional[str]) -> bool:
+    name = _clean_name(name)
+    if bio is not None:
+        bio = bio.strip() or None
+        if bio is not None and len(bio) > 300:
+            raise ValueError("Bio cannot be longer than 300 characters.")
+    if email is not None:
+        email = email.strip().lower()
+    try:
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("UPDATE public.users SET name = %s, bio = %s, email = COALESCE(%s, email) WHERE id = %s", (name, bio, email, user_id))
+                return cur.rowcount > 0
+    except Exception as exc:
+        if _sqlstate(exc) == "23505" and getattr(exc, "diag", None) and exc.diag.constraint_name == "users_email_lower_idx":
+            raise EmailTakenError("That email already has an account") from exc
+        raise
+
+
+def set_photo(user_id: int, data: bytes, photo_type: str) -> bool:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE public.users SET photo = %s, photo_type = %s WHERE id = %s", (data, photo_type, user_id))
+            return cur.rowcount > 0
+
+
+def clear_photo(user_id: int) -> bool:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE public.users SET photo = NULL, photo_type = NULL WHERE id = %s", (user_id,))
+            return cur.rowcount > 0
+
+
+def get_photo(user_id: int):
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT photo, photo_type FROM public.users WHERE id = %s AND photo IS NOT NULL", (user_id,))
+            return cur.fetchone()
 
 
 def insert_user(user_id: int, name: str) -> dict:

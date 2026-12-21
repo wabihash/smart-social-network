@@ -1,4 +1,8 @@
-from fastapi import FastAPI, HTTPException, Query, Path
+from fastapi import FastAPI, HTTPException, Query, Path, Response
+from pydantic import BaseModel
+import base64
+import re
+from src.password_utils import hash_password, verify_password
 from fastapi.middleware.cors import CORSMiddleware
 from src import database
 from src.loader import load_network
@@ -20,6 +24,63 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+class SignupBody(BaseModel):
+    name: str
+    email: str
+    password: str
+
+class LoginBody(BaseModel):
+    email: str
+    password: str
+
+class ProfileBody(BaseModel):
+    name: str
+    bio: str | None = None
+    email: str | None = None
+
+class PhotoBody(BaseModel):
+    photo: str
+
+_DUMMY_HASH = hash_password("fixed-dummy-password")
+
+@app.post("/auth/signup", status_code=201)
+def signup(body: SignupBody):
+    name, email = body.name.strip(), body.email.strip()
+    if not name or len(name) > 200: raise HTTPException(400, "Name must be nonblank and at most 200 characters")
+    if len(email) > 254 or "@" not in email or not all(email.split("@", 1)): raise HTTPException(400, "Enter a valid email address")
+    if not 8 <= len(body.password) <= 128: raise HTTPException(400, "Password must be between 8 and 128 characters")
+    try: return database.create_account(name, email, hash_password(body.password))
+    except database.EmailTakenError: raise HTTPException(409, "That email already has an account")
+
+@app.post("/auth/login")
+def login(body: LoginBody):
+    row = database.get_login_row(body.email)
+    valid = verify_password(body.password, row["password_hash"] if row and row["password_hash"] else _DUMMY_HASH)
+    if not row or not row["password_hash"] or not valid: raise HTTPException(401, "Wrong email or password")
+    return {k: row[k] for k in ("id", "name", "email", "bio", "has_photo")}
+
+@app.put("/users/{user_id}/photo")
+def upload_photo(user_id: int, body: PhotoBody):
+    match = re.fullmatch(r"data:(image/(?:jpeg|png));base64,(.*)", body.photo, re.DOTALL)
+    try: data = base64.b64decode(match.group(2), validate=True) if match else b""
+    except Exception: data = b""
+    kind = match.group(1) if match else ""
+    signature = b"\xff\xd8\xff" if kind == "image/jpeg" else b"\x89PNG\r\n\x1a\n"
+    if not match or len(data) > 300000 or not data.startswith(signature): raise HTTPException(400, "Invalid image data")
+    if not database.set_photo(user_id, data, kind): raise HTTPException(404, "User not found")
+    return {"id": user_id, "has_photo": True}
+
+@app.delete("/users/{user_id}/photo", status_code=204)
+def delete_photo(user_id: int):
+    if not database.clear_photo(user_id): raise HTTPException(404, "User not found")
+    return Response(status_code=204)
+
+@app.get("/users/{user_id}/photo")
+def download_photo(user_id: int):
+    photo = database.get_photo(user_id)
+    if not photo: raise HTTPException(404, "Photo not found")
+    return Response(photo[0], media_type=photo[1], headers={"Cache-Control": "no-cache"})
 
 @app.get("/")
 def home():
@@ -242,22 +303,16 @@ def get_dismissed(user_id: int = Query(gt=0)):
         raise
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
-# Update a user's profile (name)
 @app.put("/users/{user_id}")
-def update_user_profile(
-    user_id: int = Path(gt=0),
-    name: str = Query(min_length=1, max_length=200)
-):
+def update_user_profile(user_id: int = Path(gt=0), body: ProfileBody = ...):
     try:
-        existing = database.get_user(user_id)
-        if existing is None:
+        if body.email is not None and (len(body.email.strip()) > 254 or "@" not in body.email or not all(body.email.strip().split("@", 1))):
+            raise HTTPException(400, "Enter a valid email address")
+        if not database.update_profile(user_id, body.name, body.bio, body.email):
             raise HTTPException(status_code=404, detail="User not found")
-
-        changed = database.update_user(user_id, name)
-        if not changed:
-            raise HTTPException(status_code=404, detail="User not found")
-
         return database.get_user(user_id)
+    except database.EmailTakenError:
+        raise HTTPException(409, "That email already has an account")
     except HTTPException:
         raise
     except ValueError as error:

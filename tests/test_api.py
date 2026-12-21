@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from src.api import app
+from src.password_utils import hash_password
 
 
 class TestAPI(unittest.TestCase):
@@ -25,6 +26,42 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "healthy"})
 
+    @patch("src.api.database.create_account", return_value={"id": 4, "name": "Test Person", "email": "test@example.com", "bio": None, "has_photo": False})
+    def test_signup(self, create):
+        r = self.client.post("/auth/signup", json={"name":" Test Person ","email":"TEST@example.com","password":"Correct-pass1"})
+        self.assertEqual(r.status_code, 201)
+        self.assertNotIn("password_hash", r.json())
+
+    @patch("src.api.database.create_account", side_effect=__import__("src.database", fromlist=["EmailTakenError"]).EmailTakenError())
+    def test_signup_duplicate(self, create):
+        self.assertEqual(self.client.post("/auth/signup", json={"name":"A","email":"a@b","password":"12345678"}).status_code, 409)
+
+    def test_signup_rejects_bad_input(self):
+        for body in ({"name":" ","email":"a@b","password":"12345678"}, {"name":"A","email":"bad","password":"12345678"}, {"name":"A","email":"a@b","password":"short"}):
+            self.assertEqual(self.client.post("/auth/signup", json=body).status_code, 400)
+
+    @patch("src.api.database.get_login_row", return_value={"id":1,"name":"Abel","email":"abel@example.com","bio":None,"has_photo":False,"password_hash":hash_password("Correct-pass1")})
+    def test_login(self, row):
+        self.assertEqual(self.client.post("/auth/login", json={"email":"abel@example.com","password":"Correct-pass1"}).status_code, 200)
+
+    @patch("src.api.database.get_login_row", return_value=None)
+    def test_login_failures_same_detail(self, row):
+        unknown = self.client.post("/auth/login", json={"email":"no@example.com","password":"wrong"}).json()
+        with patch("src.api.database.get_login_row", return_value={"id":1,"password_hash":hash_password("Correct-pass1")}):
+            wrong = self.client.post("/auth/login", json={"email":"a@b","password":"wrong"}).json()
+        self.assertEqual(unknown["detail"], wrong["detail"])
+
+    @patch("src.api.database.update_profile", return_value=True)
+    @patch("src.api.database.get_user", return_value={"id":1,"name":"A","email":"a@b","bio":None,"has_photo":False})
+    def test_put_profile_json(self, get, update):
+        self.assertEqual(self.client.put("/users/1", json={"name":"A"}).status_code, 200)
+
+    @patch("src.api.database.get_photo", return_value=(b"\x89PNG\r\n\x1a\nabc", "image/png"))
+    def test_get_photo(self, photo):
+        r = self.client.get("/users/1/photo")
+        self.assertEqual(r.content, b"\x89PNG\r\n\x1a\nabc")
+        self.assertEqual(r.headers["content-type"], "image/png")
+
     @patch("src.api.database.count_users", return_value=2)
     @patch(
         "src.api.database.list_users",
@@ -41,14 +78,14 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(len(response.json()["items"]), 2)
 
     @patch("src.api.database.get_user",
-           return_value={"id": 1, "name": "Abel Tadesse"})
+           return_value={"id": 1, "name": "Abel Tadesse", "email": "abel@example.com", "bio": None, "has_photo": False})
     def test_get_user(self, mock_get):
         response = self.client.get("/users/1")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.json(),
-            {"id": 1, "name": "Abel Tadesse"}
+            {"id": 1, "name": "Abel Tadesse", "email": "abel@example.com", "bio": None, "has_photo": False}
         )
 
     @patch("src.api.database.get_user", return_value=None)
