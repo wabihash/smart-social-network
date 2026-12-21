@@ -30,7 +30,7 @@ export default function SearchScreen() {
     setLoading(true);
     try {
       const data = await search(value);
-      setMatches(data.matches || []);
+      setMatches(data.items || []);
     } catch (e) {
       setError("Search failed");
       setMatches([]);
