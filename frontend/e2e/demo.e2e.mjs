@@ -63,9 +63,9 @@ async function logOut() {
 }
 
 // Plain node:http GET, so the check does not depend on fetch or proxy settings.
-function getJson(path) {
+function getJson(path, seconds = 60) {
   return new Promise((resolve, reject) => {
-    const request = http.get(`${API}${path}`, { timeout: 10000 }, response => {
+    const request = http.get(`${API}${path}`, { timeout: seconds * 1000 }, response => {
       let body = '';
       response.setEncoding('utf8');
       response.on('data', chunk => { body += chunk; });
@@ -73,7 +73,7 @@ function getJson(path) {
         try { resolve(JSON.parse(body)); } catch { reject(new Error(`${path} returned ${response.statusCode}, not JSON: ${body.slice(0, 200)}`)); }
       });
     });
-    request.on('timeout', () => request.destroy(new Error(`${path} timed out after 10 s`)));
+    request.on('timeout', () => request.destroy(new Error(`${path} timed out after ${seconds} s`)));
     request.on('error', reject);
   });
 }
@@ -87,7 +87,10 @@ before(async () => {
     assert.fail(`Could not reach the API at ${API}/health: ${error.code || ''} ${error.message}`);
   }
   assert.equal(health?.status, 'healthy', `The API at ${API}/health answered ${JSON.stringify(health)}`);
+  // The first database call can be slow while a suspended Neon compute wakes up.
+  const started = Date.now();
   const seed = await getJson('/users/1/suggestions');
+  console.log(`First database call took ${((Date.now() - started) / 1000).toFixed(1)} s`);
   assert.deepEqual(seed.items.map(item => [item.name, item.mutual]), [['Selam Bekele', 2], ['Dawit Alemu', 1]],
     'The database is not freshly seeded. Run db/reset_demo.sql, then db/seed.sql.');
   const friends = await getJson('/users/1/friends');
@@ -96,6 +99,7 @@ before(async () => {
     'The database is not freshly seeded. Run db/reset_demo.sql, then db/seed.sql.');
   browser = await chromium.launch();
   page = await browser.newPage({ viewport: { width: 420, height: 900 } });
+  page.setDefaultTimeout(45000);
   page.on('pageerror', error => pageErrors.push(error.message));
 });
 
