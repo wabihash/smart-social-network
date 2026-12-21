@@ -308,7 +308,7 @@ def update_user_profile(user_id: int = Path(gt=0), body: ProfileBody = ...):
     try:
         if body.email is not None and (len(body.email.strip()) > 254 or "@" not in body.email or not all(body.email.strip().split("@", 1))):
             raise HTTPException(400, "Enter a valid email address")
-        if not database.update_profile(user_id, body.name, body.bio, body.email):
+        if not database.update_profile(user_id, body.name, body.bio, body.email, "bio" in body.model_fields_set):
             raise HTTPException(status_code=404, detail="User not found")
         return database.get_user(user_id)
     except database.EmailTakenError:

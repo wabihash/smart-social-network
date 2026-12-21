@@ -263,7 +263,7 @@ def get_login_row(email: str) -> Optional[dict]:
     return {"id": row[0], "name": row[1], "email": row[2], "bio": row[3], "has_photo": row[4], "password_hash": row[5]} if row else None
 
 
-def update_profile(user_id: int, name: str, bio: Optional[str], email: Optional[str]) -> bool:
+def update_profile(user_id: int, name: str, bio: Optional[str], email: Optional[str], bio_provided: bool = True) -> bool:
     name = _clean_name(name)
     if bio is not None:
         bio = bio.strip() or None
@@ -274,7 +274,7 @@ def update_profile(user_id: int, name: str, bio: Optional[str], email: Optional[
     try:
         with _connect() as conn:
             with conn.cursor() as cur:
-                cur.execute("UPDATE public.users SET name = %s, bio = COALESCE(%s, bio), email = COALESCE(%s, email) WHERE id = %s", (name, bio, email, user_id))
+                cur.execute("UPDATE public.users SET name = %s, bio = CASE WHEN %s THEN %s ELSE bio END, email = COALESCE(%s, email) WHERE id = %s", (name, bio_provided, bio, email, user_id))
                 return cur.rowcount > 0
     except Exception as exc:
         if _sqlstate(exc) == "23505" and getattr(exc, "diag", None) and exc.diag.constraint_name == "users_email_lower_idx":

@@ -38,10 +38,11 @@ ON CONFLICT DO NOTHING;
 UPDATE public.notifications SET actor_id = 3
 WHERE user_id = 1 AND message = 'Liya accepted your friend request.';
 INSERT INTO public.notifications (user_id, message, "read", actor_id)
-SELECT s.user_id, s.message, FALSE, s.actor_id FROM (VALUES
-    (1, 'You have a new friend suggestion.', NULL::integer),
-    (1, 'Abenet Kassa sent you a friend request.', 6),
-    (1, 'Abigail Mekonnen sent you a friend request.', 7)
-) AS s(user_id, message, actor_id)
+SELECT s.user_id, s.message, s.is_read, s.actor_id FROM (VALUES
+    (1, 'Liya accepted your friend request.', TRUE, 3),
+    (5, 'You have a new friend suggestion.', FALSE, NULL::integer),
+    (1, 'Abenet Kassa sent you a friend request.', FALSE, 6),
+    (1, 'Abigail Mekonnen sent you a friend request.', FALSE, 7)
+) AS s(user_id, message, is_read, actor_id)
 WHERE NOT EXISTS (SELECT 1 FROM public.notifications n WHERE n.user_id=s.user_id AND n.message=s.message);
 SELECT setval(pg_get_serial_sequence('public.users','id'), GREATEST((SELECT COALESCE(MAX(id),0) FROM public.users), 1));

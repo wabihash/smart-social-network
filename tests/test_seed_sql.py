@@ -33,6 +33,10 @@ class SeedSqlTests(unittest.TestCase):
         self.assertTrue(reset.is_file())
         self.assertIn("TRUNCATE", reset.read_text(encoding="utf-8"))
 
+    def test_phase_two_notifications_are_seeded_for_expected_users(self):
+        self.assertRegex(self.seed, r"\(1, 'Liya accepted your friend request\.', TRUE, 3\)")
+        self.assertRegex(self.seed, r"\(5, 'You have a new friend suggestion\.', FALSE, NULL::integer\)")
+
 
 if __name__ == "__main__":
     unittest.main()

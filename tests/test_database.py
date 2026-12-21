@@ -87,6 +87,21 @@ class TestDatabasePagingQueries(unittest.TestCase):
         self.assertEqual(user, {"id": 5, "name": "A", "email": "a@b", "bio": None, "has_photo": False})
         self.assertEqual(cursor.calls[0][1], ("A", "a@b", "hash"))
 
+    def test_update_profile_can_clear_bio(self):
+        cursor = _FakeCursor()
+        cursor.rowcount = 1
+        with patch("src.database._connect", return_value=_FakeConnection(cursor)):
+            self.assertTrue(database.update_profile(2, "A", "   ", None, bio_provided=True))
+        self.assertIn("CASE WHEN %s THEN %s ELSE bio END", cursor.calls[0][0])
+        self.assertEqual(cursor.calls[0][1], ("A", True, None, None, 2))
+
+    def test_update_profile_preserves_omitted_bio(self):
+        cursor = _FakeCursor()
+        cursor.rowcount = 1
+        with patch("src.database._connect", return_value=_FakeConnection(cursor)):
+            database.update_profile(2, "A", None, None, bio_provided=False)
+        self.assertEqual(cursor.calls[0][1], ("A", False, None, None, 2))
+
     def test_list_friendships_uses_limit_and_offset(self):
         cursor = _FakeCursor([(1, 2), (1, 3)])
         with patch("src.database._connect", return_value=_FakeConnection(cursor)):
