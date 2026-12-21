@@ -35,3 +35,6 @@ export function updateUser(userId, name) {
 export function getNetwork(userId) {
   return get(`/users/${userId}/network`);
 }
+export function getCleaningReport() {
+  return get(`/cleaning-report`);
+}

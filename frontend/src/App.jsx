@@ -5,6 +5,7 @@ import WhySuggestedScreen from './screens/WhySuggestedScreen';
 import DismissedScreen from './screens/DismissedScreen';
 import ProfileScreen from './screens/ProfileScreen';
 import NetworkScreen from './screens/NetworkScreen';
+import CleaningReportScreen from './screens/CleaningReportScreen';
 
 const screens = [
   { id: '01', name: 'Welcome', public: true },
@@ -20,6 +21,7 @@ const screens = [
   { id: '12', name: 'My network' },
   { id: '13', name: 'Dismissed' },
   { id: '14', name: 'Profile' },
+  { id: '16', name: 'Cleaning report' },
 ];
 
 function Avatar({ person, size = '' }) {
@@ -161,6 +163,7 @@ export default function App() {
     if (screen === '12') return <NetworkScreen />;
     if (screen === '13') return <DismissedScreen />;
     if (screen === '14') return <ProfileScreen />;
+    if (screen === '16') return <CleaningReportScreen />;
     return null;
   }
   const isAuth = ['01', '02', '03'].includes(screen);
