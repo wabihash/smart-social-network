@@ -44,7 +44,7 @@ export default function SuggestionsScreen({ user }) {
           {hidden.name} was dismissed. <button onClick={undo}>Undo</button>
         </div>
       )}
-      {items === null && !error && <p className="ss-muted">Loading…</p>}
+      {items === null && !error && <p className="ss-muted ss-loading">Loading…</p>}
       {items && items.length === 0 && (
         <EmptyState icon="people" title="You’re all caught up"
           action={<a className="ss-pill ss-pill-solid" href="#06">Search people</a>}>

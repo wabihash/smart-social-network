@@ -280,3 +280,8 @@ body { background: var(--ss-page); color: var(--ss-ink); }
 .ss-side-name small { color: var(--ss-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-side-logout { color: var(--ss-red); }
 .ss-side-logout .ss-icon { color: var(--ss-red); }
+
+/* "Loading…" only appears if the answer takes longer than 0.4 s, so a
+   screen whose data is already in memory never flashes it. */
+.ss-loading { animation: ss-appear 0s linear .4s both; }
+@keyframes ss-appear { from { visibility: hidden; } to { visibility: visible; } }

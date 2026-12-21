@@ -27,7 +27,7 @@ export default function WhySuggestedScreen({ user, candidateId, photoVersion }) 
     <>
       <BackHeader title="" back="history" />
       <Message>{error}</Message>
-      {!data && !error && <p className="ss-muted">Loading…</p>}
+      {!data && !error && <p className="ss-muted ss-loading">Loading…</p>}
       {data && (
         <>
           <div className="ss-why-head">

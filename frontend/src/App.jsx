@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Shell, go } from './components/Layout.jsx';
+import { clearCache, preload, stopPreload } from './api.js';
 import { SCREENS, loadSavedUser, parseRoute, saveUser } from './lib/helpers.js';
 import { LogInScreen, SignUpScreen, WelcomeScreen } from './screens/AuthScreens.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
@@ -51,12 +52,18 @@ export default function App() {
     if (photoChanged) setPhotoVersion(Date.now());
   }
 
+  // Load the main screens in the background once someone is logged in.
+  const userId = user?.id;
+  useEffect(() => { if (userId) preload(userId); }, [userId]);
+
   function signIn(next) {
     changeUser(next);
     go('04');
   }
 
   function logOut() {
+    stopPreload();
+    clearCache();
     changeUser(null);
     go('01');
   }

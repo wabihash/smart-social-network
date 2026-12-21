@@ -18,7 +18,7 @@ export default function CleaningReportScreen({ signedIn }) {
       <BackHeader title="Load data" back={signedIn ? '15' : '01'} />
       <p className="ss-muted ss-lead">Our loader tested on a deliberately messy copy of the data in Neon.</p>
       <Message>{error}</Message>
-      {!data && !error && <p className="ss-muted">Loading…</p>}
+      {!data && !error && <p className="ss-muted ss-loading">Loading…</p>}
       {data && (
         <>
           {[['dirty_users', s.user_rows, s.users_loaded], ['dirty_friendships', s.friendship_rows, s.friendships_loaded]].map(([name, rows, loaded]) => (

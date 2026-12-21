@@ -47,7 +47,7 @@ export default function FriendsScreen({ user }) {
         <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find in your friends" aria-label="Find in your friends" />
       </label>
       <Message>{error}</Message>
-      {items === null && !error && <p className="ss-muted">Loading…</p>}
+      {items === null && !error && <p className="ss-muted ss-loading">Loading…</p>}
       {items && items.length === 0 && !text && (
         <EmptyState icon="user" title="No friends yet">Type a name above to find someone you know.</EmptyState>
       )}

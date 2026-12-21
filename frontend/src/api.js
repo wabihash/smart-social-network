@@ -23,12 +23,37 @@ async function request(path, options = {}) {
   return body;
 }
 
-function get(path) {
-  return request(path);
+// Browser-side memory of recent answers, so going back to a screen is
+// instant instead of showing "Loading…". Each answer is kept for 60 seconds.
+// Any change (POST, PUT, DELETE) empties it at once, so screens always show
+// your own changes.
+const CACHE_MS = 60 * 1000;
+const cache = new Map();
+
+export function clearCache() {
+  cache.clear();
+}
+
+function get(path, { fresh = false } = {}) {
+  const hit = cache.get(path);
+  if (!fresh && hit && Date.now() - hit.time < CACHE_MS) return hit.promise;
+  const promise = request(path);
+  const entry = { time: Date.now(), promise };
+  cache.set(path, entry);
+  promise.catch(() => { if (cache.get(path) === entry) cache.delete(path); });
+  return promise;
+}
+
+async function change(path, options) {
+  try {
+    return await request(path, options);
+  } finally {
+    clearCache();
+  }
 }
 
 function sendJson(path, method, data) {
-  return request(path, {
+  return change(path, {
     method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
@@ -63,7 +88,7 @@ export function uploadPhoto(userId, dataUrl) {
 }
 
 export function deletePhoto(userId) {
-  return request(`/users/${userId}/photo`, { method: "DELETE" });
+  return change(`/users/${userId}/photo`, { method: "DELETE" });
 }
 
 export function photoUrl(userId, version = 0) {
@@ -84,7 +109,7 @@ export function dismiss(userId, dismissedId) {
 }
 
 export function undoDismiss(userId, dismissedId) {
-  return request(`/dismissed/${userId}/${dismissedId}`, { method: "DELETE" });
+  return change(`/dismissed/${userId}/${dismissedId}`, { method: "DELETE" });
 }
 
 export function dismissed(userId) {
@@ -97,11 +122,11 @@ export function friends(userId) {
 }
 
 export function addFriend(userId, friendId) {
-  return request(`/users/${userId}/friends/${friendId}`, { method: "POST" });
+  return change(`/users/${userId}/friends/${friendId}`, { method: "POST" });
 }
 
 export function removeFriend(userId, friendId) {
-  return request(`/users/${userId}/friends/${friendId}`, { method: "DELETE" });
+  return change(`/users/${userId}/friends/${friendId}`, { method: "DELETE" });
 }
 
 export function sendFriendRequest(fromId, toId) {
@@ -122,7 +147,7 @@ export function notifications(userId) {
 }
 
 export function markAllRead(userId) {
-  return request(`/users/${userId}/notifications/read-all`, { method: "PUT" });
+  return change(`/users/${userId}/notifications/read-all`, { method: "PUT" });
 }
 
 // Search (screen 06), network (screen 12), cleaning report (screen 16)
@@ -141,5 +166,42 @@ export function getCleaningReport() {
 
 // Performance (screen 17): time the algorithms on random networks.
 export function runBenchmark(sizes = [100, 1000, 5000, 10000]) {
-  return get(`/benchmark?sizes=${sizes.join(",")}`);
+  return request(`/benchmark?sizes=${sizes.join(",")}`);
+}
+
+// Right after logging in, ask for the main screens' data in the background,
+// so the first click on each screen is already instant. It waits a moment so
+// the screen you are on loads first, then asks one question at a time, so it
+// never makes your own clicks wait behind a queue of requests.
+let preloadRun = 0;
+export function preload(userId, delayMs = 1500) {
+  const run = ++preloadRun;
+  const steps = [
+    () => suggestions(userId, 3),
+    () => friends(userId),
+    () => notifications(userId),
+    () => suggestions(userId, 20),
+    () => friendRequests(userId),
+    () => getNetwork(userId),
+    () => dismissed(userId),
+    () => getCleaningReport(),
+  ];
+  setTimeout(async () => {
+    for (const step of steps) {
+      if (run !== preloadRun) return;
+      try { await step(); } catch { /* the screen will show the error itself */ }
+    }
+    try {
+      const top = await suggestions(userId, 20);
+      for (const person of top.items.slice(0, 3)) {
+        if (run !== preloadRun) return;
+        await whySuggested(userId, person.id).catch(() => {});
+      }
+    } catch { /* ignore */ }
+  }, delayMs);
+}
+
+// Stop a background preload, for example when someone logs out.
+export function stopPreload() {
+  preloadRun += 1;
 }
