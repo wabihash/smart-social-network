@@ -14,11 +14,22 @@ and the algorithm modules depend on them. Internally this module:
   ``ValueError`` messages;
 * writes degree/friend queries so PostgreSQL can use the friendship indexes
   (``a = x OR b = x`` joins cannot), see db/schema.sql;
-* keeps all values parameterised (no string-built SQL anywhere).
+* keeps all values parameterised (no string-built SQL anywhere);
+* keeps the results of read-only queries in memory for a few seconds
+  (SSN_CACHE_SECONDS, default 10; 0 turns it off). Neon is far away, so each
+  query costs a network round trip; the screens ask for the same data on
+  almost every click. Any write through this module empties the cache at
+  once, so the app never shows its own stale data. Changes made outside the
+  API (for example a reset in the Neon SQL editor) show up within
+  SSN_CACHE_SECONDS.
 """
 
 import atexit
+import contextvars
+import copy
+import functools
 import os
+import threading
 import time
 from typing import Optional
 
@@ -32,6 +43,7 @@ _conn = None
 _conn_url = None
 _last_used = 0.0
 _dotenv_loaded = False
+_session_lock = threading.RLock()
 
 
 # ---------------------------------------------------------------------------
@@ -97,7 +109,16 @@ class _Session:
     """
 
     def __enter__(self):
+        _session_lock.acquire()   # the shared connection serves one block at a time
+        try:
+            return self._enter()
+        except BaseException:
+            _session_lock.release()
+            raise
+
+    def _enter(self):
         global _conn, _conn_url, _last_used
+        self.read_only = False
         url = _database_url()
         if _conn is not None and (_conn.closed or _conn.broken or url != _conn_url):
             _discard_connection()
@@ -110,27 +131,90 @@ class _Session:
         if _conn is None:
             _conn = _open_connection(url)
             _conn_url = url
+        if _inside_cached_read.get():
+            # A plain SELECT needs no BEGIN/COMMIT: autocommit saves two
+            # network round trips to Neon per read.
+            _conn.autocommit = True
+            self.read_only = True
         _last_used = time.monotonic()
         return _conn
 
     def __exit__(self, exc_type, exc, tb):
         global _last_used
         try:
-            if exc_type is None:
+            if self.read_only:
+                _conn.autocommit = False
+            elif exc_type is None:
                 _conn.commit()
             else:
                 _conn.rollback()
         except Exception:
             _discard_connection()
-        _last_used = time.monotonic()
+        finally:
+            _last_used = time.monotonic()
+            _session_lock.release()
         return False
+
+
+# ---------------------------------------------------------------------------
+# Short read cache (see the module docstring)
+# ---------------------------------------------------------------------------
+
+_cache = {}
+_cache_lock = threading.Lock()
+_cache_generation = 0
+_inside_cached_read = contextvars.ContextVar("_inside_cached_read", default=False)
+
+
+def _cache_seconds() -> float:
+    try:
+        return float(os.getenv("SSN_CACHE_SECONDS", "10"))
+    except ValueError:
+        return 10.0
+
+
+def clear_cache() -> None:
+    """Forget every cached read. Called automatically before any write."""
+    global _cache_generation
+    with _cache_lock:
+        _cache.clear()
+        _cache_generation += 1
+
+
+def _cached_read(function):
+    """Remember a read-only query's result for SSN_CACHE_SECONDS."""
+    @functools.wraps(function)
+    def wrapper(*args, **kwargs):
+        seconds = _cache_seconds()
+        if seconds <= 0:
+            return function(*args, **kwargs)
+        key = (function.__name__, args, tuple(sorted(kwargs.items())))
+        now = time.monotonic()
+        with _cache_lock:
+            hit = _cache.get(key)
+            generation = _cache_generation
+        if hit is not None and now - hit[0] < seconds:
+            return copy.deepcopy(hit[1])
+        token = _inside_cached_read.set(True)
+        try:
+            value = function(*args, **kwargs)
+        finally:
+            _inside_cached_read.reset(token)
+        with _cache_lock:
+            if generation == _cache_generation:   # no write happened meanwhile
+                _cache[key] = (now, value)
+        return copy.deepcopy(value)
+    return wrapper
 
 
 def _connect():
     """Return a context manager yielding a PostgreSQL connection (DATABASE_URL from .env).
 
     Use as ``with _connect() as conn:``; the block is one transaction.
+    Anything that is not a cached read may write, so it empties the cache.
     """
+    if not _inside_cached_read.get():
+        clear_cache()
     if os.getenv("DB_REUSE_CONNECTION", "1").strip().lower() in {"0", "false", "no", "off"}:
         return _open_connection(_database_url())   # psycopg connection: closes on exit
     return _Session()
@@ -209,6 +293,7 @@ def _format_ids(ids, limit: int = 10) -> str:
 # Whole-network load (small datasets / CLI helpers)
 # ---------------------------------------------------------------------------
 
+@_cached_read
 def load_network_from_database():
     """Return (users, friendships) as expected by the existing Graph builder."""
     with _connect() as conn:
@@ -227,6 +312,7 @@ def load_network_from_database():
 # Users CRUD
 # ---------------------------------------------------------------------------
 
+@_cached_read
 def get_user(user_id: int) -> Optional[dict]:
     """Return public profile fields, or None when the ID does not exist."""
     with _connect() as conn:
@@ -296,6 +382,7 @@ def clear_photo(user_id: int) -> bool:
             return cur.rowcount > 0
 
 
+@_cached_read
 def get_photo(user_id: int):
     with _connect() as conn:
         with conn.cursor() as cur:
@@ -423,6 +510,7 @@ def connection_status() -> dict:
     return {"version": version, "database": database, "schema": schema}
 
 
+@_cached_read
 def count_users() -> int:
     with _connect() as conn:
         with conn.cursor() as cur:
@@ -437,6 +525,7 @@ def count_friendships() -> int:
             return cur.fetchone()[0]
 
 
+@_cached_read
 def list_users(limit: int = 20, offset: int = 0) -> list[dict]:
     _check_paging(limit, offset)
     with _connect() as conn:
@@ -471,6 +560,7 @@ def search_users_by_prefix(prefix: str, limit: int = 20, offset: int = 0) -> lis
             return [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
 
 
+@_cached_read
 def list_friends(user_id: int, limit: int = 20, offset: int = 0) -> list[dict]:
     _check_paging(limit, offset)
     with _connect() as conn:
@@ -485,6 +575,7 @@ def list_friends(user_id: int, limit: int = 20, offset: int = 0) -> list[dict]:
             return [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
 
 
+@_cached_read
 def count_friends(user_id: int) -> int:
     # Two index-only counts; no double counting because user_id_1 < user_id_2.
     with _connect() as conn:
@@ -497,6 +588,7 @@ def count_friends(user_id: int) -> int:
             return cur.fetchone()[0]
 
 
+@_cached_read
 def are_friends(user_a: int, user_b: int) -> bool:
     if user_a == user_b:
         return False
@@ -534,6 +626,7 @@ def get_mutual_friends(user_a: int, user_b: int):
             return [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
 
 
+@_cached_read
 def list_dismissed(user_id: int) -> list[int]:
     """Return the dismissed user ids for this user, ordered by id."""
     with _connect() as conn:
@@ -544,12 +637,14 @@ def list_dismissed(user_id: int) -> list[int]:
             )
             return [row[0] for row in cur.fetchall()]
 
+@_cached_read
 def users_with_photo() -> set[int]:
     with _connect() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT id FROM public.users WHERE photo IS NOT NULL")
             return {row[0] for row in cur.fetchall()}
 
+@_cached_read
 def pending_request_targets(user_id: int) -> set[int]:
     with _connect() as conn:
         with conn.cursor() as cur:
@@ -581,6 +676,7 @@ def create_friend_request(from_id: int, to_id: int) -> int:
             cur.execute("INSERT INTO public.notifications(user_id,message,actor_id) VALUES(%s,%s,%s)", (to_id,f"{name} sent you a friend request.",from_id))
             return rid
 
+@_cached_read
 def list_friend_requests(user_id: int) -> tuple[list, list]:
     with _connect() as conn:
         with conn.cursor() as cur:
@@ -610,6 +706,7 @@ def insert_notifications(rows):
         with conn.cursor() as cur:
             cur.executemany("INSERT INTO public.notifications(user_id,message,actor_id) VALUES(%s,%s,%s)", rows)
 
+@_cached_read
 def list_notifications(user_id):
     with _connect() as conn:
         with conn.cursor() as cur:

@@ -88,15 +88,22 @@ before(async () => {
   }
   assert.equal(health?.status, 'healthy', `The API at ${API}/health answered ${JSON.stringify(health)}`);
   // The first database call can be slow while a suspended Neon compute wakes up.
+  // The API keeps reads for up to 10 seconds, so a reset made in the Neon SQL
+  // editor a moment ago may take that long to show: keep checking for 20 s.
   const started = Date.now();
-  const seed = await getJson('/users/1/suggestions');
-  console.log(`First database call took ${((Date.now() - started) / 1000).toFixed(1)} s`);
-  assert.deepEqual(seed.items.map(item => [item.name, item.mutual]), [['Selam Bekele', 2], ['Dawit Alemu', 1]],
-    'The database is not freshly seeded. Run db/reset_demo.sql, then db/seed.sql.');
-  const friends = await getJson('/users/1/friends');
-  const requests = await getJson('/users/1/friend-requests');
-  assert.ok(friends.total === 2 && requests.received.length === 2 && requests.sent.length === 0,
-    'The database is not freshly seeded. Run db/reset_demo.sql, then db/seed.sql.');
+  let fresh = false;
+  let seen = '';
+  while (!fresh && Date.now() - started < 20000) {
+    const seed = await getJson('/users/1/suggestions');
+    const friends = await getJson('/users/1/friends');
+    const requests = await getJson('/users/1/friend-requests');
+    seen = JSON.stringify(seed.items.map(item => [item.name, item.mutual]));
+    fresh = seen === JSON.stringify([['Selam Bekele', 2], ['Dawit Alemu', 1]])
+      && friends.total === 2 && requests.received.length === 2 && requests.sent.length === 0;
+    if (!fresh) await new Promise(resolve => setTimeout(resolve, 2000));
+  }
+  console.log(`Database check took ${((Date.now() - started) / 1000).toFixed(1)} s`);
+  assert.ok(fresh, `The database is not freshly seeded (suggestions for Abel: ${seen}). Run db/reset_demo.sql, then db/seed.sql.`);
   browser = await chromium.launch();
   page = await browser.newPage({ viewport: { width: 420, height: 900 } });
   page.setDefaultTimeout(45000);
@@ -238,6 +245,7 @@ test('09 my friends: add Abraham from search, then remove him', async () => {
   await page.waitForSelector('[aria-label="More for Abraham Desta"]');
   await page.click('[aria-label="More for Abraham Desta"]');
   await page.click('.ss-popup');
+  await page.waitForSelector('[aria-label="More for Abraham Desta"]', { state: 'detached' });
   await page.reload();
   await settle();
   const friends = await textOf('.ss-list');

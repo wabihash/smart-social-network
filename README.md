@@ -46,6 +46,12 @@ Both parts must run at the same time, each in its own terminal, from the project
 
    Open http://localhost:5173. If every screen says "Failed to fetch", the API in step 1 is not running.
 
+### Speed on Neon
+
+Every database query travels to Neon and back, which can take a few hundred milliseconds. The API therefore keeps the results of read-only queries in memory for 10 seconds (`SSN_CACHE_SECONDS`, set it to `0` to turn this off). Any change made through the API (sign up, add friend, accept, dismiss, photo...) empties that memory at once, so the screens always show their own changes immediately. A change made outside the API, such as a reset in the Neon SQL editor, shows up within 10 seconds, or straight away if you restart the API.
+
+The first request after Neon has been idle can take 10 seconds or more while Neon wakes up. Open the app a minute before presenting.
+
 ## API endpoints
 
 | Method | Path | Screen | Notes |
@@ -111,7 +117,7 @@ npx playwright install chromium
 
 Each run:
 
-1. Run `db/reset_demo.sql`, then `db/seed.sql`, in the Neon SQL editor.
+1. Run `db/reset_demo.sql`, then `db/seed.sql`, in the Neon SQL editor. The API keeps reads in memory for up to 10 seconds, so the test waits up to 20 seconds for the reset to show.
 2. Start the API (port 8000) and `npm run dev` (port 5173) as in "Run the app".
 3. In `frontend/`, set the demo users' password for this terminal only and run the test:
 
