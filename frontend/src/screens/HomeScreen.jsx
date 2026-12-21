@@ -30,8 +30,9 @@ export default function HomeScreen({ user, photoVersion }) {
           <small className="ss-muted">Welcome back, {firstName(user.name)}</small>
           <h1>Your network</h1>
         </div>
-        <a className="ss-icon-button ss-bell" href="#11" aria-label="Notifications">
-          <Icon name="bell" />{unread > 0 && <span className="ss-dot" />}
+        <a className={`ss-icon-button ss-bell ${unread > 0 ? 'ss-bell-new' : ''}`} href="#11"
+          aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}>
+          <Icon name="bell" />{unread > 0 && <span className="ss-badge">{unread > 9 ? '9+' : unread}</span>}
         </a>
         <a href="#15" aria-label="Profile and settings"><Avatar person={user} me size={44} version={photoVersion} /></a>
       </header>
