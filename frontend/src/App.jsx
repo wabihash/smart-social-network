@@ -86,5 +86,5 @@ export default function App() {
   // key: a new screen (or a new person on 07/08) starts with fresh state.
   const content = <React.Fragment key={`${screen}/${param || ''}`}>{pages[screen]()}</React.Fragment>;
 
-  return <Phone bar={Boolean(user)} screen={screen}>{content}</Phone>;
+  return <Phone bar={Boolean(user)} screen={screen} user={user} photoVersion={photoVersion} onLogOut={logOut}>{content}</Phone>;
 }

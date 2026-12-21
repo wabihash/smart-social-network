@@ -139,3 +139,13 @@ test('performance helpers: growth and readable times', async () => {
   assert.equal(formatMs(2.5), '2.50 ms');
   assert.equal(formatMs(33.47), '33.5 ms');
 });
+
+test('the side menu lists every screen and can be closed', async () => {
+  const layout = await readFile(new URL('../src/components/Layout.jsx', import.meta.url), 'utf8');
+  for (const id of ['04', '05', '06', '09', '10', '11', '12', '13', '14', '15', '16', '17']) {
+    assert.ok(layout.includes(`screen: '${id}'`), `menu is missing screen ${id}`);
+  }
+  assert.match(layout, /aria-label="Close the menu"/);
+  assert.match(layout, /Escape/);
+  assert.match(layout, /Log out/);
+});

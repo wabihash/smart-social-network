@@ -299,6 +299,27 @@ test('the bottom bar opens the right screens', async () => {
   }
 });
 
+test('the Menu tab opens a side menu that reaches every screen and closes', async () => {
+  await open('04');
+  await page.click('[aria-label="Open the menu"]');
+  await page.waitForSelector('#ss-menu');
+  assert.equal(await page.locator('.ss-side-item.active').textContent(), 'Home');
+  await page.click('#ss-menu >> text=Performance');
+  await page.waitForURL(/#17$/);
+  await page.waitForSelector('#ss-menu', { state: 'detached' });
+  await page.click('[aria-label="Open the menu"]');
+  await page.click('[aria-label="Close the menu"]');
+  await page.waitForSelector('#ss-menu', { state: 'detached' });
+  await page.click('[aria-label="Open the menu"]');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#ss-menu', { state: 'detached' });
+  await page.click('[aria-label="Open the menu"]');
+  await page.click('#ss-menu >> text=My friends');
+  await page.waitForURL(/#09$/);
+  await page.goBack();
+  await page.waitForURL(/#17$/);
+});
+
 test('no screen threw a JavaScript error', () => {
   assert.deepEqual(pageErrors, []);
 });
