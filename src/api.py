@@ -221,3 +221,27 @@ def update_user_profile(
         raise
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+# Two-hop network for the My network screen (screen 12)
+@app.get("/users/{user_id}/network")
+def get_user_network(user_id: int = Path(gt=0)):
+    try:
+        user = database.get_user(user_id)
+        if user is None:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        users, edges = database.load_two_hop_network(user_id)
+
+        # Convert {id: name} dict to list of {id, name}
+        nodes = [{"id": uid, "name": name} for uid, name in users.items()]
+        # Convert edge tuples to {a, b}
+        edge_list = [{"a": a, "b": b} for a, b in edges]
+
+        return {
+            "user_id": user_id,
+            "nodes": nodes,
+            "edges": edge_list,
+        }
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
