@@ -10,7 +10,7 @@ export default function MutualFriendsScreen({ user, candidateId }) {
     <>
       <BackHeader title="Mutual friends" back={candidateId ? `07/${candidateId}` : '05'} />
       <Message>{error}</Message>
-      {!data && !error && <p className="ss-muted">Loading…</p>}
+      {!data && !error && <p className="ss-muted ss-loading">Loading…</p>}
       {data && (
         <>
           <p className="ss-muted ss-lead">{data.mutual} {data.mutual === 1 ? 'friend' : 'friends'} you share with {data.candidate.name}</p>

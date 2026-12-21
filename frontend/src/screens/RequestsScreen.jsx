@@ -30,7 +30,7 @@ export default function RequestsScreen({ user }) {
       <BackHeader title="Friend requests" back="15" />
       <Message>{error}</Message>
       <Message kind="ok">{done}</Message>
-      {!data && !error && <p className="ss-muted">Loading…</p>}
+      {!data && !error && <p className="ss-muted ss-loading">Loading…</p>}
       {data && (
         <>
           <div className="ss-section-head"><h2>Received</h2><span className="ss-muted ss-small">{data.received.length}</span></div>

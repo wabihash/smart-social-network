@@ -39,7 +39,7 @@ export default function HomeScreen({ user, photoVersion }) {
 
       <a className="ss-search-link" href="#06"><Icon name="search" size={20} /> Search people by name</a>
       <Message>{error}</Message>
-      {loading && <p className="ss-muted">Loading…</p>}
+      {loading && <p className="ss-muted ss-loading">Loading…</p>}
 
       {empty && (
         <EmptyState icon="people" title="Welcome! Let’s find your friends"

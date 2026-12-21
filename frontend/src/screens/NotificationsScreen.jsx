@@ -38,7 +38,7 @@ export default function NotificationsScreen({ user }) {
       <BackHeader title="Notifications" back="15"
         action={data && data.unread > 0 ? <button className="ss-link-button ss-green" onClick={readAll}>Mark all read</button> : null} />
       <Message>{error}</Message>
-      {!data && !error && <p className="ss-muted">Loading…</p>}
+      {!data && !error && <p className="ss-muted ss-loading">Loading…</p>}
       {data && data.items.length === 0 && <EmptyState icon="bell" title="You’re all caught up">We’ll tell you here when someone adds you or accepts your request.</EmptyState>}
       {today.length > 0 && <><h2 className="ss-section-title">Today</h2><div className="ss-card ss-list">{today.map(item => <Item key={item.id} item={item} />)}</div></>}
       {earlier.length > 0 && <><h2 className="ss-section-title">Earlier</h2><div className="ss-card ss-list">{earlier.map(item => <Item key={item.id} item={item} />)}</div></>}

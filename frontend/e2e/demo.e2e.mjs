@@ -42,7 +42,8 @@ function assertInOrder(text, parts) {
 
 async function settle() {
   await page.waitForLoadState('networkidle');
-  await page.waitForFunction(() => !document.body.innerText.includes('Loading…'));
+  // .ss-loading is on the page (hidden for its first 0.4 s) until the data arrives.
+  await page.waitForFunction(() => !document.querySelector('.ss-loading'));
 }
 async function open(hash) {
   await page.goto(`${APP}#${hash}`);
@@ -315,6 +316,18 @@ test('the menu on the left reaches every screen and marks the open one', async (
   await open('07/4');
   await page.waitForSelector('#ss-menu .ss-side-item.active:has-text("People you may know")');
   await page.goBack();
+});
+
+test('a screen opened again appears at once, from memory', async () => {
+  await open('09');
+  await page.waitForSelector('.ss-person-row');
+  await page.click('#ss-menu a.ss-side-item:has-text("Home")');
+  await page.waitForSelector('.ss-home-header');
+  const started = Date.now();
+  await page.click('#ss-menu a.ss-side-item:has-text("My friends")');
+  await page.waitForSelector('.ss-person-row');
+  assert.ok(Date.now() - started < 400, `My friends took ${Date.now() - started} ms the second time`);
+  assert.equal(await page.locator('.ss-loading:visible').count(), 0);
 });
 
 test('no screen threw a JavaScript error', () => {

@@ -27,7 +27,7 @@ export default function DismissedScreen({ user }) {
       <BackHeader title="Dismissed" back="15" />
       <p className="ss-muted ss-lead">People you hid from suggestions</p>
       <Message>{error}</Message>
-      {items === null && !error && <p className="ss-muted">Loading…</p>}
+      {items === null && !error && <p className="ss-muted ss-loading">Loading…</p>}
       {items && items.length === 0 && <EmptyState icon="hidden" title="Nothing hidden">People you dismiss from suggestions show up here, so you can bring them back.</EmptyState>}
       {items && items.length > 0 && (
         <div className="ss-card ss-list">
