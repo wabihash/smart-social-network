@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { currentUser, incomingRequests, initialNotifications, people, recommendationsFor } from './data.js';
+import { addFriend as addFriendRequest, getNetwork, removeFriend as removeFriendRequest } from './api.js';
 import SearchScreen from './screens/SearchScreen';
 import WhySuggestedScreen from './screens/WhySuggestedScreen';
 import DismissedScreen from './screens/DismissedScreen';
@@ -99,8 +100,8 @@ function SuggestionActions({ person, sentRequests, onSendRequest, onDismiss }) {
   return <div className="suggestion-actions"><Button disabled={sentRequests.includes(person.id)} onClick={() => onSendRequest(person.id)}>{sentRequests.includes(person.id) ? 'Request sent' : '+ Add friend'}</Button><Button variant="outline" aria-label={`Dismiss ${person.name}`} onClick={() => onDismiss(person.id)}>Dismiss</Button></div>;
 }
 
-function SuggestionsScreen({ ranked, friends, sentRequests, dismissed, onSendRequest, onDismiss }) {
-  const suggestions = useMemo(() => recommendationsFor(currentUser.id, [...sentRequests, ...dismissed], friends), [friends, sentRequests, dismissed]);
+function SuggestionsScreen({ ranked, friends, networkPeople, sentRequests, dismissed, onSendRequest, onDismiss }) {
+  const suggestions = useMemo(() => recommendationsFor(currentUser.id, [...sentRequests, ...dismissed], friends, networkPeople), [friends, networkPeople, sentRequests, dismissed]);
   return <><div className="page-heading"><span className="eyebrow">YOUR NEXT HELLO</span><h1>{ranked ? 'Ranked suggestions' : 'People you may know'}</h1><p>{ranked ? 'Recommendations are ordered by the number of mutual friends.' : 'Meet people already connected to your circle.'}</p></div>
     {ranked ? <div className="discover-list ranked-list">{suggestions.map((person, index) => <PersonCard key={person.id} person={person} rank={index + 1} action={<SuggestionActions person={person} sentRequests={sentRequests} onSendRequest={onSendRequest} onDismiss={onDismiss} />} />)}{!suggestions.length && <EmptySuggestions />}</div> : <div className="suggestion-grid full-suggestions">{suggestions.map(person => <article className="suggestion-card" key={person.id}><div className="suggestion-person"><Avatar person={person} size="large" /><strong>{person.name}</strong><span>{person.role}</span><small>{person.mutual} mutual {person.mutual === 1 ? 'friend' : 'friends'}</small></div><SuggestionActions person={person} sentRequests={sentRequests} onSendRequest={onSendRequest} onDismiss={onDismiss} /></article>)}{!suggestions.length && <EmptySuggestions />}</div>}
   </>;
@@ -110,18 +111,18 @@ function EmptySuggestions() {
   return <div className="empty-state"><span>OK</span><h3>You are all caught up</h3><p>New suggestions will appear here.</p></div>;
 }
 
-function FriendsScreen({ friends, setFriends }) {
+function FriendsScreen({ friends, peopleInNetwork, onAddFriend, onRemoveFriend }) {
   const [query, setQuery] = useState('');
   const friendsSet = new Set(friends);
-  const available = people.filter(person => person.id !== currentUser.id && !friendsSet.has(person.id) && person.name.toLowerCase().includes(query.trim().toLowerCase()));
-  const friendPeople = friends.map(id => people.find(person => person.id === id)).filter(Boolean);
+  const available = peopleInNetwork.filter(person => person.id !== currentUser.id && !friendsSet.has(person.id) && person.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const friendPeople = friends.map(id => peopleInNetwork.find(person => person.id === id)).filter(Boolean);
   return <><div className="page-heading"><span className="eyebrow">YOUR CIRCLE</span><h1>My friends</h1><p>Add someone you know, or remove a connection from your list.</p></div>
     <div className="stat-strip"><div><strong>{friends.length}</strong><span>Friends</span></div><div><strong>{friendPeople.filter(person => person.city === currentUser.city).length}</strong><span>In your city</span></div><div><strong>{incomingRequests.length}</strong><span>New requests</span></div></div>
     <div className="section-heading"><div><span className="eyebrow">ADD A FRIEND</span><h2>Find someone in the network</h2></div></div>
     <label className="search-box friend-search"><span>Find</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Type a name" aria-label="Find a friend to add" /></label>
-    <div className="discover-list friend-add-list">{available.slice(0, 3).map(person => <PersonCard key={person.id} person={person} action={<Button onClick={() => setFriends([...friends, person.id])}>Add friend</Button>} />)}</div>
+    <div className="discover-list friend-add-list">{available.slice(0, 3).map(person => <PersonCard key={person.id} person={person} action={<Button onClick={() => onAddFriend(person.id)}>Add friend</Button>} />)}</div>
     <div className="section-heading friends-list-heading"><div><span className="eyebrow">ALL CONNECTIONS</span><h2>People you know</h2></div></div>
-    <div className="discover-list">{friendPeople.map(person => <PersonCard key={person.id} person={person} action={<Button variant="outline" onClick={() => setFriends(friends.filter(id => id !== person.id))}>Remove</Button>} />)}{!friendPeople.length && <EmptySuggestions />}</div>
+    <div className="discover-list">{friendPeople.map(person => <PersonCard key={person.id} person={person} action={<Button variant="outline" onClick={() => onRemoveFriend(person.id)}>Remove</Button>} />)}{!friendPeople.length && <EmptySuggestions />}</div>
   </>;
 }
 
@@ -145,19 +146,67 @@ function NotificationsScreen() {
 export default function App() {
   const [screen, setScreen] = useState('01');
   const [friends, setFriends] = useState(currentUser.friends);
+  const [networkPeople, setNetworkPeople] = useState(people);
+  const [networkError, setNetworkError] = useState('');
   const [sentRequests, setSentRequests] = useState([]);
   const [dismissed, setDismissed] = useState([]);
+  async function refreshNetwork() {
+    try {
+      const result = await getNetwork(currentUser.id);
+      const adjacency = new Map((result.nodes || []).map(node => [node.id, []]));
+      for (const edge of result.edges || []) {
+        if (adjacency.has(edge.a) && adjacency.has(edge.b)) {
+          adjacency.get(edge.a).push(edge.b);
+          adjacency.get(edge.b).push(edge.a);
+        }
+      }
+      const mappedPeople = (result.nodes || []).map(node => {
+        const sample = people.find(person => person.id === node.id);
+        return {
+          ...sample,
+          id: node.id,
+          name: node.name,
+          initials: node.name.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase(),
+          role: sample?.role || 'Network member',
+          city: sample?.city || '',
+          friends: adjacency.get(node.id) || [],
+        };
+      });
+      setNetworkPeople(mappedPeople);
+      setFriends(adjacency.get(currentUser.id) || []);
+      setNetworkError('');
+    } catch (error) {
+      setNetworkError(`Could not load live network data: ${error.message}`);
+    }
+  }
+  useEffect(() => { refreshNetwork(); }, []);
   function navigate(id) { setScreen(id); }
   function sendRequest(id) { if (!sentRequests.includes(id)) setSentRequests([...sentRequests, id]); }
   function dismissSuggestion(id) { if (!dismissed.includes(id)) setDismissed([...dismissed, id]); }
+  async function addFriend(id) {
+    try {
+      await addFriendRequest(currentUser.id, id);
+      await refreshNetwork();
+    } catch (error) {
+      setNetworkError(`Could not add friend: ${error.message}`);
+    }
+  }
+  async function removeFriend(id) {
+    try {
+      await removeFriendRequest(currentUser.id, id);
+      await refreshNetwork();
+    } catch (error) {
+      setNetworkError(`Could not remove friend: ${error.message}`);
+    }
+  }
   function renderScreen() {
     if (screen === '01') return <WelcomeScreen onNavigate={navigate} />;
     if (screen === '02' || screen === '03') return <AuthScreen mode={screen} onMode={navigate} onDone={() => navigate('04')} />;
-    if (screen === '04') return <SuggestionsScreen friends={friends} sentRequests={sentRequests} dismissed={dismissed} onSendRequest={sendRequest} onDismiss={dismissSuggestion} />;
-    if (screen === '05') return <SuggestionsScreen ranked friends={friends} sentRequests={sentRequests} dismissed={dismissed} onSendRequest={sendRequest} onDismiss={dismissSuggestion} />;
+    if (screen === '04') return <SuggestionsScreen friends={friends} networkPeople={networkPeople} sentRequests={sentRequests} dismissed={dismissed} onSendRequest={sendRequest} onDismiss={dismissSuggestion} />;
+    if (screen === '05') return <SuggestionsScreen ranked friends={friends} networkPeople={networkPeople} sentRequests={sentRequests} dismissed={dismissed} onSendRequest={sendRequest} onDismiss={dismissSuggestion} />;
     if (screen === '06') return <SearchScreen />;
     if (screen === '07') return <WhySuggestedScreen />;
-    if (screen === '09') return <FriendsScreen friends={friends} setFriends={setFriends} />;
+    if (screen === '09') return <FriendsScreen friends={friends} peopleInNetwork={networkPeople} onAddFriend={addFriend} onRemoveFriend={removeFriend} />;
     if (screen === '10') return <RequestsScreen friends={friends} setFriends={setFriends} sentRequests={sentRequests} setSentRequests={setSentRequests} />;
     if (screen === '11') return <NotificationsScreen />;
     if (screen === '12') return <NetworkScreen />;
@@ -167,5 +216,5 @@ export default function App() {
     return null;
   }
   const isAuth = ['01', '02', '03'].includes(screen);
-  return isAuth ? <div className="auth-shell">{renderScreen()}<div className="screen-switcher"><span>Prototype screens</span>{screens.map(item => <button className={screen === item.id ? 'active' : ''} key={item.id} onClick={() => navigate(item.id)}>{item.id} {item.name}</button>)}</div></div> : <div className="app-shell"><aside className="sidebar"><Brand onHome={() => navigate('04')} /><span className="nav-label">YOUR SPACE</span><nav>{screens.filter(item => !item.public).map(item => <button key={item.id} className={`nav-item ${screen === item.id ? 'selected' : ''}`} onClick={() => navigate(item.id)}><span className="nav-icon">{item.id === '04' || item.id === '05' ? 'S' : item.id === '09' ? 'F' : item.id === '10' ? 'R' : 'N'}</span><span>{item.name}</span></button>)}</nav><div className="sidebar-bottom"><div className="sidebar-profile"><Avatar person={currentUser} size="small" /><span><strong>{currentUser.name}</strong><small>My account</small></span></div><button className="logout-link" onClick={() => navigate('01')}>Back to welcome</button></div></aside><div className="main-wrap"><header className="topbar"><div className="breadcrumbs"><span>My space</span><b>/</b><strong>{screens.find(item => item.id === screen)?.name}</strong></div><button className="top-icon" onClick={() => navigate('11')} aria-label="Notifications">N</button><span className="top-avatar"><Avatar person={currentUser} size="small" /></span></header><main className="main-content">{renderScreen()}</main><footer className="app-footer"><span>Smart Social prototype</span><span>Built around good connections.</span></footer></div><div className="screen-switcher"><span>PROTOTYPE</span>{screens.filter(item => !item.public).map(item => <button className={screen === item.id ? 'active' : ''} key={item.id} onClick={() => navigate(item.id)}>{item.id}</button>)}</div></div>;
+  return isAuth ? <div className="auth-shell">{renderScreen()}<div className="screen-switcher"><span>Prototype screens</span>{screens.map(item => <button className={screen === item.id ? 'active' : ''} key={item.id} onClick={() => navigate(item.id)}>{item.id} {item.name}</button>)}</div></div> : <div className="app-shell"><aside className="sidebar"><Brand onHome={() => navigate('04')} /><span className="nav-label">YOUR SPACE</span><nav>{screens.filter(item => !item.public).map(item => <button key={item.id} className={`nav-item ${screen === item.id ? 'selected' : ''}`} onClick={() => navigate(item.id)}><span className="nav-icon">{item.id === '04' || item.id === '05' ? 'S' : item.id === '09' ? 'F' : item.id === '10' ? 'R' : 'N'}</span><span>{item.name}</span></button>)}</nav><div className="sidebar-bottom"><div className="sidebar-profile"><Avatar person={currentUser} size="small" /><span><strong>{currentUser.name}</strong><small>My account</small></span></div><button className="logout-link" onClick={() => navigate('01')}>Back to welcome</button></div></aside><div className="main-wrap"><header className="topbar"><div className="breadcrumbs"><span>My space</span><b>/</b><strong>{screens.find(item => item.id === screen)?.name}</strong></div><button className="top-icon" onClick={() => navigate('11')} aria-label="Notifications">N</button><span className="top-avatar"><Avatar person={currentUser} size="small" /></span></header><main className="main-content">{networkError && <p role="alert" className="api-warning">{networkError}</p>}{renderScreen()}</main><footer className="app-footer"><span>Smart Social prototype</span><span>Built around good connections.</span></footer></div><div className="screen-switcher"><span>PROTOTYPE</span>{screens.filter(item => !item.public).map(item => <button className={screen === item.id ? 'active' : ''} key={item.id} onClick={() => navigate(item.id)}>{item.id}</button>)}</div></div>;
 }

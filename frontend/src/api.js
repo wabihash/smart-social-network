@@ -35,6 +35,22 @@ export function updateUser(userId, name) {
 export function getNetwork(userId) {
   return get(`/users/${userId}/network`);
 }
+
+export function addFriend(userId, friendId) {
+  return fetch(`${API_BASE}/users/${userId}/friends/${friendId}`, { method: "POST" }).then(async (res) => {
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.detail || `addFriend failed: ${res.status}`);
+    return body;
+  });
+}
+
+export function removeFriend(userId, friendId) {
+  return fetch(`${API_BASE}/users/${userId}/friends/${friendId}`, { method: "DELETE" }).then(async (res) => {
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.detail || `removeFriend failed: ${res.status}`);
+    return body;
+  });
+}
 export function getCleaningReport() {
   return get(`/cleaning-report`);
 }
