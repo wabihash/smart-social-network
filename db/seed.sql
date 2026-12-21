@@ -39,3 +39,6 @@ WHERE NOT EXISTS (
     WHERE existing.user_id = sample.user_id
       AND existing.message = sample.message
 );
+INSERT INTO public.dismissed (user_id, dismissed_id) VALUES
+    (1, 5)
+ON CONFLICT DO NOTHING;

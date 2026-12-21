@@ -88,3 +88,10 @@ CREATE INDEX IF NOT EXISTS notifications_user_created_idx
 CREATE INDEX IF NOT EXISTS notifications_unread_user_created_idx
     ON public.notifications (user_id, created_at DESC)
     WHERE "read" = FALSE;
+-- Dismissed suggestions: a user hid this person from their recommendations.
+CREATE TABLE IF NOT EXISTS public.dismissed (
+    user_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    dismissed_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    CONSTRAINT dismissed_pkey PRIMARY KEY (user_id, dismissed_id),
+    CONSTRAINT dismissed_no_self CHECK (user_id <> dismissed_id)
+);

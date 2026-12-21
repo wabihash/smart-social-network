@@ -467,6 +467,17 @@ def get_mutual_friends(user_a: int, user_b: int):
             return [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
 
 
+def list_dismissed(user_id: int) -> list[int]:
+    """Return the dismissed user ids for this user, ordered by id."""
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT dismissed_id FROM public.dismissed WHERE user_id = %s ORDER BY dismissed_id",
+                (user_id,),
+            )
+            return [row[0] for row in cur.fetchall()]
+
+
 def average_friends() -> float:
     with _connect() as conn:
         with conn.cursor() as cur:
