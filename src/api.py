@@ -124,6 +124,15 @@ def notify_suggestion_changes(graph_before, graph_after, a, b):
             rows.append((p,message,cid))
     database.insert_notifications(rows)
 
+def _copy_graph(graph):
+    from src.graph import Graph
+    copy=Graph()
+    for uid in graph.users(): copy.add_user(uid,graph.name_of(uid))
+    for uid in graph.users():
+        for friend in graph.friends_of(uid):
+            if uid < friend: copy.add_friendship(uid,friend)
+    return copy
+
 @app.put("/friend-requests/{request_id}")
 def answer_request(request_id:int, body:AnswerBody):
     if body.status not in {"accepted","declined"}: raise HTTPException(400,"Invalid status")
@@ -133,7 +142,7 @@ def answer_request(request_id:int, body:AnswerBody):
     if result is None: raise HTTPException(404,"Request not found")
     if result.get("conflict"): raise HTTPException(409,"Request is not pending")
     if body.status=="accepted":
-        after=graph; after.add_friendship(result['sender'],result['receiver'])
+        after=_copy_graph(graph); after.add_friendship(result['sender'],result['receiver'])
         notify_suggestion_changes(graph,after,result['sender'],result['receiver'])
     return {"id":request_id,"status":body.status}
 
@@ -311,7 +320,8 @@ def add_user_friend(
         if database.are_friends(user_id,friend_id): raise HTTPException(409,"Already friends")
         users, before, _=load_database_structures()
         created = database.add_friendship(user_id, friend_id)
-        after=before; after.add_friendship(user_id,friend_id)
+        database.accept_pending_pair(user_id, friend_id)
+        after=_copy_graph(before); after.add_friendship(user_id,friend_id)
         notify_suggestion_changes(before,after,user_id,friend_id)
         return {"user_id": user_id, "friend_id": friend_id, "created": created}
     except HTTPException:
@@ -408,11 +418,14 @@ def get_dismissed(user_id: int = Query(gt=0)):
             raise HTTPException(status_code=404, detail="User not found")
 
         dismissed_ids = database.list_dismissed(user_id)
+        users, graph, _ = load_database_structures()
+        photos = database.users_with_photo()
         dismissed = []
         for did in dismissed_ids:
             person = database.get_user(did)
             if person is not None:
-                dismissed.append({"id": did, "name": person["name"]})
+                dismissed.append({"id": did, "name": person["name"], "has_photo": did in photos,
+                                  "mutual": len(graph.friends_of(user_id) & graph.friends_of(did))})
 
         return {"dismissed": dismissed}
     except HTTPException:

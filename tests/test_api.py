@@ -53,6 +53,41 @@ class TestAPI(unittest.TestCase):
         r=self.client.get('/users/1/friend-requests')
         self.assertEqual(r.json()['received'][0]['id'],7)
 
+    @patch("src.api.notify_suggestion_changes")
+    @patch("src.api.database.answer_friend_request", return_value={"sender":6,"receiver":1,"status":"accepted"})
+    @patch("src.api.load_database_structures")
+    def test_answer_accepted_triggers_suggestions(self, load, answer, notify):
+        from src.graph import Graph
+        graph=Graph(); graph.add_user(1,"Abel"); graph.add_user(6,"Abenet")
+        load.return_value=({1:"Abel",6:"Abenet"},graph,None)
+        r=self.client.put('/friend-requests/10',json={"status":"accepted"})
+        self.assertEqual(r.json(),{"id":10,"status":"accepted"}); notify.assert_called_once()
+
+    @patch("src.api.database.list_notifications", return_value=[(2,"Second",False,"later",1,"A",True),(1,"First",True,"earlier",None,None,False)])
+    @patch("src.api.database.get_user", return_value={"id":1})
+    def test_notifications_include_actor_and_unread(self, user, rows):
+        r=self.client.get('/users/1/notifications').json()
+        self.assertEqual(r['items'][0]['actor'],{"id":1,"name":"A","has_photo":True}); self.assertEqual(r['unread'],1)
+
+    @patch("src.api.database.mark_notifications_read", return_value=3)
+    @patch("src.api.database.get_user", return_value={"id":1})
+    def test_read_all_notifications(self, user, mark):
+        self.assertEqual(self.client.put('/users/1/notifications/read-all').json(),{"updated":3})
+
+    def test_suggestion_notification_seed_graph_exact_messages(self):
+        from src.graph import Graph
+        from src.api import notify_suggestion_changes
+        names={1:"Abel Tadesse",2:"Ruth Kebede",3:"Liya Daniel",4:"Selam Bekele",5:"Dawit Alemu",6:"Abenet Kassa",7:"Abigail Mekonnen",8:"Abraham Desta"}
+        before=Graph()
+        for uid,name in names.items(): before.add_user(uid,name)
+        for a,b in [(1,2),(1,3),(2,4),(3,4),(2,5)]: before.add_friendship(a,b)
+        after=__import__('src.api',fromlist=['_copy_graph'])._copy_graph(before); after.add_friendship(1,6)
+        with patch('src.api.database.list_dismissed',return_value=[]), patch('src.api.database.insert_notifications') as insert:
+            notify_suggestion_changes(before,after,1,6)
+        rows=insert.call_args.args[0]
+        expected={(2,"New suggestion: Abenet Kassa, 1 mutual friend.",6),(3,"New suggestion: Abenet Kassa, 1 mutual friend.",6),(6,"New suggestion: Liya Daniel, 1 mutual friend.",3),(6,"New suggestion: Ruth Kebede, 1 mutual friend.",2)}
+        self.assertEqual(set(rows),expected)
+
     def test_home(self):
         response = self.client.get("/")
 

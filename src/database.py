@@ -584,9 +584,9 @@ def create_friend_request(from_id: int, to_id: int) -> int:
 def list_friend_requests(user_id: int) -> tuple[list, list]:
     with _connect() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT fr.id,fr.from_id,u.name,fr.created_at FROM public.friend_requests fr JOIN public.users u ON u.id=fr.from_id WHERE fr.to_id=%s AND fr.status='pending' ORDER BY fr.created_at", (user_id,))
+            cur.execute("SELECT fr.id,fr.from_id,u.name,fr.created_at FROM public.friend_requests fr JOIN public.users u ON u.id=fr.from_id WHERE fr.to_id=%s AND fr.status='pending' ORDER BY fr.created_at,fr.id", (user_id,))
             received=cur.fetchall()
-            cur.execute("SELECT id,to_id,status,created_at FROM public.friend_requests WHERE from_id=%s AND status='pending' ORDER BY created_at", (user_id,))
+            cur.execute("SELECT id,to_id,status,created_at FROM public.friend_requests WHERE from_id=%s AND status='pending' ORDER BY created_at,id", (user_id,))
             sent=cur.fetchall()
     return received,sent
 
@@ -620,6 +620,12 @@ def mark_notifications_read(user_id):
     with _connect() as conn:
         with conn.cursor() as cur:
             cur.execute('UPDATE public.notifications SET "read"=TRUE WHERE user_id=%s AND "read"=FALSE', (user_id,))
+            return cur.rowcount
+
+def accept_pending_pair(user_a, user_b):
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE public.friend_requests SET status='accepted' WHERE status='pending' AND ((from_id=%s AND to_id=%s) OR (from_id=%s AND to_id=%s))", (user_a,user_b,user_b,user_a))
             return cur.rowcount
 
 
