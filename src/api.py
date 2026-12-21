@@ -10,7 +10,12 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+    ],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -116,6 +121,42 @@ def get_user_friends(
             "offset": offset,
             "total": total
         }
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.post("/users/{user_id}/friends/{friend_id}")
+def add_user_friend(
+    user_id: int = Path(gt=0),
+    friend_id: int = Path(gt=0),
+):
+    try:
+        if database.get_user(user_id) is None:
+            raise HTTPException(status_code=404, detail="User not found")
+        if database.get_user(friend_id) is None:
+            raise HTTPException(status_code=404, detail="Friend not found")
+        created = database.add_friendship(user_id, friend_id)
+        return {"user_id": user_id, "friend_id": friend_id, "created": created}
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.delete("/users/{user_id}/friends/{friend_id}")
+def remove_user_friend(
+    user_id: int = Path(gt=0),
+    friend_id: int = Path(gt=0),
+):
+    try:
+        if database.get_user(user_id) is None:
+            raise HTTPException(status_code=404, detail="User not found")
+        if database.get_user(friend_id) is None:
+            raise HTTPException(status_code=404, detail="Friend not found")
+        removed = database.remove_friendship(user_id, friend_id)
+        return {"user_id": user_id, "friend_id": friend_id, "removed": removed}
+    except HTTPException:
+        raise
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 # --- Screen 16: cleaning report -------------------------------------------

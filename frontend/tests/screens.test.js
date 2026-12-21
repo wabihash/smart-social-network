@@ -25,8 +25,12 @@ test('friend changes update the recommendation candidates', () => {
 
 test('assigned screens implement suggestion dismissal, requests, and friend management', async () => {
   const app = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const api = await readFile(new URL('../src/api.js', import.meta.url), 'utf8');
   assert.match(app, /onDismiss\(person\.id\)/);
-  assert.match(app, /setFriends\(friends\.filter\(id => id !== person\.id\)\)/);
+  assert.match(app, /onRemoveFriend\(person\.id\)/);
+  assert.match(app, /getNetwork\(currentUser\.id\)/);
+  assert.match(api, /method: "POST"/);
+  assert.match(api, /method: "DELETE"/);
   assert.match(app, />Accept</);
   assert.match(app, />Decline</);
 });

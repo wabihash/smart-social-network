@@ -23,18 +23,18 @@ export const initialNotifications = [
   { id: 3, personId: 3, text: 'and 2 others are mutual friends with Selam', time: 'Yesterday', unread: false },
 ];
 
-export function recommendationsFor(userId, excludedIds = [], friendIdsOverride) {
-  const user = people.find(person => person.id === userId);
+export function recommendationsFor(userId, excludedIds = [], friendIdsOverride, peopleSource = people) {
+  const user = peopleSource.find(person => person.id === userId);
   if (!user) return [];
 
   const directFriends = new Set(friendIdsOverride ?? user.friends);
   const excluded = new Set([...directFriends, user.id, ...excludedIds]);
-  const candidateIds = new Set([...directFriends].flatMap(friendId => people.find(person => person.id === friendId)?.friends ?? []));
+  const candidateIds = new Set([...directFriends].flatMap(friendId => peopleSource.find(person => person.id === friendId)?.friends ?? []));
 
   return [...candidateIds]
     .filter(id => !excluded.has(id))
     .map(id => {
-      const person = people.find(candidate => candidate.id === id);
+      const person = peopleSource.find(candidate => candidate.id === id);
       const sharedFriends = person.friends.filter(friendId => directFriends.has(friendId));
       return { ...person, mutual: sharedFriends.length, sharedFriends };
     })
