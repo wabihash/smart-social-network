@@ -20,7 +20,7 @@ python -m pip install -r requirements.txt
 2. Put your Neon connection URL in `.env` as `DATABASE_URL=...`.
 3. In the Neon SQL Editor (or with `psql`), run these files in order: `db/schema.sql`, `db/dirty_schema.sql`, `db/seed.sql`, `db/dirty_seed.sql`. All are safe to rerun.
 4. The seed has eight demo users (`abel@example.com` ... `abraham@example.com`). Their shared demo password is given separately and is not stored in the repository.
-5. To reset the demo before a presentation, run `db/reset_demo.sql`, then `db/seed.sql`.
+5. To reset the demo before a presentation, run `.venv\Scripts\python -m src.reset_demo` (or run `db/reset_demo.sql`, then `db/seed.sql`, in the Neon SQL editor).
 
 Never commit `.env`. Share the real connection URL with teammates privately; commit only `.env.example`.
 
