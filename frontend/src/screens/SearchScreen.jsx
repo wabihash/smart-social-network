@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { search } from '../api.js';
 import Icon from '../components/Icons.jsx';
-import { BackHeader, Message } from '../components/Layout.jsx';
+import { BackHeader, EmptyState, Message } from '../components/Layout.jsx';
 import PersonRow, { AddButton } from '../components/PersonRow.jsx';
 
 function highlight(name, prefix) {
@@ -44,7 +44,13 @@ export default function SearchScreen({ user }) {
       <Message>{error}</Message>
       {result && (
         <>
-          <p className="ss-count-line">{result.total} {result.total === 1 ? 'name starts' : 'names start'} with ‘{result.prefix}’</p>
+          {result.total > 0 && <p className="ss-count-line">{result.total} {result.total === 1 ? 'name starts' : 'names start'} with ‘{result.prefix}’</p>}
+          {result.total === 0 && (
+            <EmptyState icon="search" title={`No one named ‘${result.prefix}’ yet`}
+              action={<button className="ss-pill ss-pill-ghost" onClick={() => setPrefix('')}>Clear search</button>}>
+              Check the spelling, or type just the first letters of a name, for example ‘Ab’.
+            </EmptyState>
+          )}
           {result.items.length > 0 && (
             <div className="ss-card ss-list">
               {result.items.map(item => (

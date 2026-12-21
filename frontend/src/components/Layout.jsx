@@ -95,6 +95,19 @@ export function Shell({ children, bar = false, screen, dark = false, user, photo
   );
 }
 
+// A friendly message for an empty list: an icon, a short title, a hint and
+// an optional button or link.
+export function EmptyState({ icon = 'people', title, children, action = null }) {
+  return (
+    <div className="ss-empty" role="status">
+      <span className="ss-empty-icon"><Icon name={icon} size={26} /></span>
+      <strong className="ss-empty-title">{title}</strong>
+      {children && <p>{children}</p>}
+      {action}
+    </div>
+  );
+}
+
 export function Message({ kind = 'error', children }) {
   if (!children) return null;
   return <p className={`ss-message ss-message-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</p>;

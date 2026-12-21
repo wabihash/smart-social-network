@@ -69,7 +69,7 @@ test('every screen calls the live API it needs', async () => {
   assert.match(api, /method: "POST"/);
   assert.match(api, /method: "DELETE"/);
   assert.match(await read('HomeScreen.jsx'), /loadSuggestions\(user\.id, 3\)/);
-  assert.match(await read('HomeScreen.jsx'), /No friends yet/);
+  assert.match(await read('HomeScreen.jsx'), /Let’s find your friends/);
   const suggestions = await read('SuggestionsScreen.jsx');
   assert.match(suggestions, /TOP MATCH/);
   assert.match(suggestions, /dismiss\(user\.id, person\.id\)/);

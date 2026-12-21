@@ -139,7 +139,7 @@ test('01 to 03 sign up, duplicate email, wrong password, log out and log in', as
   await page.waitForURL(/#04$/);
   await settle();
   assertInOrder(await textOf('.ss-home'), ['Welcome back, Test']);
-  assertInOrder(await textOf('.ss-home'), ['No friends yet']);
+  assertInOrder(await textOf('.ss-home'), ['Let’s find your friends']);
   await logOut();
 
   await open('02');
@@ -202,7 +202,7 @@ test('13 dismiss Dawit, see him on Dismissed, Undo puts him back', async () => {
   await open('13');
   assertInOrder(await textOf('.ss-list'), ['Dawit Alemu 1 mutual friend']);
   await page.click('text=Undo');
-  await page.waitForSelector('text=You have not dismissed anyone.');
+  await page.waitForSelector('text=Nothing hidden');
   await open('05');
   assertInOrder(await textOf('.ss-list'), ['Dawit Alemu']);
 });

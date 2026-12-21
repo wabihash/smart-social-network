@@ -155,8 +155,11 @@ body { background: var(--ss-page); color: var(--ss-ink); }
 .ss-section-head { display: flex; align-items: baseline; justify-content: space-between; margin: 24px 2px 10px; }
 .ss-section-head h2 { margin: 0; font: 700 17px Manrope, 'DM Sans', sans-serif; }
 .ss-section-head a { color: var(--ss-green); font-size: 14px; font-weight: 700; text-decoration: none; }
-.ss-empty { display: grid; justify-items: center; gap: 8px; padding: 26px 18px; border-radius: var(--ss-radius); background: #fff; color: var(--ss-muted); text-align: center; }
-.ss-empty p { margin: 0; font-size: 14px; line-height: 1.5; }
+.ss-empty { display: grid; justify-items: center; gap: 8px; padding: 36px 24px; border-radius: var(--ss-radius); background: #fff; color: var(--ss-muted); text-align: center; }
+.ss-empty-icon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 4px; border-radius: 18px; background: var(--ss-pale); color: var(--ss-green); }
+.ss-empty-title { color: var(--ss-ink); font: 700 17px Manrope, 'DM Sans', sans-serif; letter-spacing: -.3px; }
+.ss-empty p { margin: 0; max-width: 380px; font-size: 14px; line-height: 1.5; }
+.ss-empty .ss-pill, .ss-empty .ss-button { margin-top: 8px; width: auto; padding-left: 22px; padding-right: 22px; text-decoration: none; }
 .ss-note { margin: 18px 4px 0; color: var(--ss-muted); font-size: 13px; }
 .ss-toast { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; padding: 11px 14px; border-radius: 12px; background: var(--ss-ink); color: #fff; font-size: 13px; }
 .ss-toast button { border: 0; background: none; color: #9fe0c6; font-weight: 700; }
