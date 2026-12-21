@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { currentUser, incomingRequests, initialNotifications, people, recommendationsFor } from './data.js';
+import SearchScreen from './screens/SearchScreen'; // ADDED
 
 const screens = [
   { id: '01', name: 'Welcome', public: true },
@@ -7,6 +8,7 @@ const screens = [
   { id: '03', name: 'Log in', public: true },
   { id: '04', name: 'Suggestions' },
   { id: '05', name: 'Ranked suggestions' },
+  { id: '06', name: 'Search' }, // ADDED
   { id: '09', name: 'Friends' },
   { id: '10', name: 'Requests' },
   { id: '11', name: 'Notifications' },
@@ -143,6 +145,7 @@ export default function App() {
     if (screen === '02' || screen === '03') return <AuthScreen mode={screen} onMode={navigate} onDone={() => navigate('04')} />;
     if (screen === '04') return <SuggestionsScreen friends={friends} sentRequests={sentRequests} dismissed={dismissed} onSendRequest={sendRequest} onDismiss={dismissSuggestion} />;
     if (screen === '05') return <SuggestionsScreen ranked friends={friends} sentRequests={sentRequests} dismissed={dismissed} onSendRequest={sendRequest} onDismiss={dismissSuggestion} />;
+    if (screen === '06') return <SearchScreen />; // ADDED
     if (screen === '09') return <FriendsScreen friends={friends} setFriends={setFriends} />;
     if (screen === '10') return <RequestsScreen friends={friends} setFriends={setFriends} sentRequests={sentRequests} setSentRequests={setSentRequests} />;
     if (screen === '11') return <NotificationsScreen />;
