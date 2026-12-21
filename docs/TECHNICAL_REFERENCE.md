@@ -8,8 +8,13 @@ Real tables (`db/schema.sql`, sample data in `db/seed.sql`):
 
 | Table | Columns | Rules |
 |---|---|---|
-| `users` | `id` INTEGER PK, `name` TEXT | name cannot be blank, max 200 characters |
+| `users` | `id` INTEGER PK, `name` TEXT, `email`, `password_hash`, `bio`, `photo` BYTEA, `photo_type` | name cannot be blank, max 200 characters; bio max 300; photo max 300 KB, JPEG or PNG |
 | `friendships` | `user_id_1`, `user_id_2` INTEGER | both must be users; no self-links; smaller id first; each pair stored once |
+| `friend_requests` | `id`, `from_id`, `to_id`, `status`, `created_at` | status is pending, accepted or declined |
+| `notifications` | `id`, `user_id`, `message`, `read`, `created_at` | one row per event shown on screen 11 |
+| `dismissed` | `user_id`, `dismissed_id` | suggestions a member hid (screen 13) |
+
+Passwords are stored only as PBKDF2 hashes (`src/password_utils.py`).
 
 Dirty tables (`db/dirty_schema.sql`, data in `db/dirty_seed.sql`). They hold the deliberately bad rows used by the cleaning report. All columns are TEXT and unconstrained, so bad values can be stored:
 
@@ -33,7 +38,14 @@ Run order on a new database: `schema.sql`, `seed.sql`, `dirty_schema.sql`, `dirt
 | `src/mutual.py` | Mutual friend counts for the candidates |
 | `src/merge_sort.py` | Ranking and top N |
 | `src/trie.py` | Name search by prefix |
-| `src/main.py` | Command-line pipeline |
+| `src/main.py` | Command-line pipeline and terminal menu |
+| `src/api.py` | FastAPI endpoints used by the screens (section 8) |
+| `src/password_utils.py` | PBKDF2 password hashing |
+| `src/reset_demo.py` | Puts the demo data back to the start (`python -m src.reset_demo`) |
+| `benchmarks/bench_all.py` | Timing of every operation at growing sizes (screen 17) |
+| `frontend/` | React screens (section 5) |
+
+Speed on Neon: `src/database.py` keeps the results of read-only queries for 10 seconds (`SSN_CACHE_SECONDS`) and empties that memory on every write, so a screen always shows its own changes. While the API runs it also sends Neon a tiny query every 4 minutes (`SSN_KEEP_AWAKE_SECONDS`) so the database does not fall asleep.
 
 ## 3. The loader (`src/loader.py`)
 
@@ -84,26 +96,53 @@ Complexity: O(n) time for n rows, O(n) space. `load_network` is O(n + m) for n u
 | Trie | `src/trie.py` | Search (06) |
 | Adjacency list | `src/graph.py` | My friends (09), My network (12) |
 | Queue | `src/queue.py` | BFS order, requests and notifications (10, 11) |
+| All of the above, timed | `benchmarks/bench_all.py` | Performance (17) |
 
 The Big-O of every operation is in the complexity analysis chapter (design plan, section 12).
 
 ## 5. Screens
 
-Screens 01 to 16 and the algorithm each one shows are listed in section 5 of the design plan. Screens are built in the order in section 4 of the plan.
+The screens are a React app in `frontend/` (React 18 and Vite). Each screen has its own file in `frontend/src/screens/`, and every call to the API is in `frontend/src/api.js`. The address shows the screen number, for example `#07/4` is "Why suggested" for member 4.
+
+| No. | Screen | File | API it calls |
+|---|---|---|---|
+| 01 | Welcome | `AuthScreens.jsx` | none |
+| 02 | Sign up | `AuthScreens.jsx` | `POST /auth/signup` |
+| 03 | Log in | `AuthScreens.jsx` | `POST /auth/login` |
+| 04 | Home | `HomeScreen.jsx` | suggestions, friend requests, notifications |
+| 05 | Ranked suggestions | `SuggestionsScreen.jsx` | `GET /users/{id}/suggestions`, `POST /dismissed` |
+| 06 | Search | `SearchScreen.jsx` | `GET /users/search` |
+| 07 | Why suggested | `WhySuggestedScreen.jsx` | `GET /why-suggested` |
+| 08 | Suggestion detail (mutual friends) | `MutualFriendsScreen.jsx` | `GET /why-suggested` |
+| 09 | My friends | `FriendsScreen.jsx` | `GET/POST/DELETE /users/{id}/friends` |
+| 10 | Friend requests | `RequestsScreen.jsx` | `/friend-requests` |
+| 11 | Notifications | `NotificationsScreen.jsx` | `/users/{id}/notifications` |
+| 12 | My network | `NetworkScreen.jsx` | `GET /users/{id}/network` |
+| 13 | Dismissed | `DismissedScreen.jsx` | `GET/DELETE /dismissed` |
+| 14 | Edit profile | `EditProfileScreen.jsx` | `PUT /users/{id}`, `/users/{id}/photo` |
+| 15 | Settings | `SettingsScreen.jsx` | none |
+| 16 | Load data (cleaning report) | `CleaningReportScreen.jsx` | `GET /cleaning-report` |
+| 17 | Performance | `PerformanceScreen.jsx` | `GET /benchmark` |
+
+Shared parts are in `frontend/src/components/`: `Layout.jsx` has the phone frame, the bottom bar (Home, Search, Suggestions, Profile) and the ☰ Menu side drawer that links to every screen. Screens 01, 02, 03 and 16 can be opened without logging in; the others send you to Log in first.
 
 ## 6. Tests
 
-One file per module in `tests/`. The loader has two files: `tests/test_loader.py` (CSV) and `tests/test_loader_db.py` (database loaders, run offline against an in-memory SQLite database with the same tables).
+One file per module in `tests/`. The loader has two files: `tests/test_loader.py` (CSV) and `tests/test_loader_db.py` (database loaders, run offline against an in-memory SQLite database with the same tables). The API tests (`test_api.py`, `test_phase4_api.py`) run against fake data, so no database is needed.
 
-```
-python -m unittest discover -s tests -t .
-```
+| Suite | Command | Count |
+|---|---|---|
+| Python | `python -m unittest discover -s tests -t .` | 196 tests |
+| Frontend helpers | `cd frontend` then `npm test` | 13 tests |
+| End to end (real browser, needs API, screens and `DEMO_PASSWORD`) | `cd frontend` then `npm run e2e` | 16 steps |
+
+The end-to-end test walks through every screen from 01 to 17 in a real browser, including the bottom bar and the ☰ Menu, and fails if any screen throws an error.
 
 ## 7. Running against the database
 
 ```
 pip install -r requirements.txt
-cp env.example .env          # then paste your Neon connection string as DATABASE_URL
+cp .env.example .env          # then paste your Neon connection string as DATABASE_URL
 ```
 
 `.env` is in `.gitignore`. Never commit it and never paste the connection string into a file in the repo.
@@ -117,4 +156,4 @@ users, friendships, user_report, friendship_report = load_network(dirty=True)   
 
 ## 8. API endpoints
 
-One endpoint per screen. The list is kept in the README once the API pull request is merged.
+The full list, with the screen each endpoint serves, is in the README ("API endpoints"). While the API runs, http://localhost:8000/docs shows every endpoint and lets you try it.

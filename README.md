@@ -52,6 +52,22 @@ Every database query travels to Neon and back, which can take a few hundred mill
 
 Neon puts the database to sleep after about 5 minutes without queries, and waking it takes 10 seconds or more. So while the API runs, it sends Neon one tiny query at start-up and then every 4 minutes (`SSN_KEEP_AWAKE_SECONDS`, `0` turns it off). Start the API a minute before presenting and the first click is already fast.
 
+## How to use the app
+
+This part is for anyone trying the app, no programming needed. Start the API and the screens first (see "Run the app" above), then open http://localhost:5173.
+
+1. **Log in or sign up.** On the Welcome screen, choose *Log in* and use a demo account such as `abel@example.com` with the shared demo password. Or choose *Sign up* to make your own account with a name, email and password.
+2. **Home** shows your newest suggestions, friend requests and notifications.
+3. **Suggestions** lists people you may know, best match first. The number is how many friends you share. Tap *Add* to send a friend request, or *Dismiss* to hide someone (you can undo it, and find them later under *Dismissed*).
+4. **Why suggested?** Tap a suggestion to see the friends you share and the path that links you.
+5. **Search** finds people as you type the start of their name, for example "Ab".
+6. **Friends and requests.** *My friends* lists your friends (use *…* to remove one). *Friend requests* lets you accept or decline. *Notifications* tells you when someone added or accepted you.
+7. **My network** draws you, your friends (solid lines) and people two steps away (dashed lines).
+8. **Profile** (bottom bar) opens Settings, where *Edit profile* changes your bio and photo and *Log out* signs you out.
+9. **☰ Menu** (bottom right) opens a side menu with every screen, including *Load data*, which shows how messy data was cleaned, and *Performance*, where *Run benchmark* times each algorithm.
+
+To put the demo data back to the start, run `.venv\Scripts\python -m src.reset_demo`.
+
 ## API endpoints
 
 | Method | Path | Screen | Notes |
