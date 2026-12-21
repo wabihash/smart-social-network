@@ -52,6 +52,9 @@ class FriendRequestBody(BaseModel):
     from_id: int
     to_id: int
 
+class AnswerBody(BaseModel):
+    status: str
+
 def _person(uid, users, photos):
     return {"id": uid, "name": users[uid], "has_photo": uid in photos}
 
@@ -104,6 +107,48 @@ def user_friend_requests(user_id:int):
     while not sq.is_empty():
         rid,uid,status,created=sq.dequeue(); out.append({"id":rid,"to":_person(uid,users,photos),"status":status,"created_at":created})
     return {"received":rec,"sent":out}
+
+def notify_suggestion_changes(graph_before, graph_after, a, b):
+    users=graph_after.users(); n=len(users); rows=[]
+    people={a,b} | graph_after.friends_of(a) | graph_after.friends_of(b)
+    for p in people:
+        before={x[0]:x[2] for x in recommend(graph_before,p,n)} if graph_before.has_user(p) else {}
+        after={x[0]:x[2] for x in recommend(graph_after,p,n)} if graph_after.has_user(p) else {}
+        dismissed=set(database.list_dismissed(p))
+        for cid,count in after.items():
+            if cid in dismissed: continue
+            name=graph_after.name_of(cid)
+            if cid not in before: message=f"New suggestion: {name}, {count} mutual friend{'s' if count != 1 else ''}."
+            elif count>before[cid]: message=f"You now have {count} mutual friends with {name}."
+            else: continue
+            rows.append((p,message,cid))
+    database.insert_notifications(rows)
+
+@app.put("/friend-requests/{request_id}")
+def answer_request(request_id:int, body:AnswerBody):
+    if body.status not in {"accepted","declined"}: raise HTTPException(400,"Invalid status")
+    users,graph,_=load_database_structures()
+    try: result=database.answer_friend_request(request_id,body.status)
+    except ValueError as exc: raise HTTPException(400,str(exc))
+    if result is None: raise HTTPException(404,"Request not found")
+    if result.get("conflict"): raise HTTPException(409,"Request is not pending")
+    if body.status=="accepted":
+        after=graph; after.add_friendship(result['sender'],result['receiver'])
+        notify_suggestion_changes(graph,after,result['sender'],result['receiver'])
+    return {"id":request_id,"status":body.status}
+
+@app.get("/users/{user_id}/notifications")
+def notifications(user_id:int):
+    if database.get_user(user_id) is None: raise HTTPException(404,"User not found")
+    rows=database.list_notifications(user_id); items=[]
+    for rid,msg,read,created,actor,name,photo in rows:
+        items.append({"id":rid,"message":msg,"read":read,"created_at":created,"actor":({"id":actor,"name":name,"has_photo":photo} if actor is not None else None)})
+    return {"items":items,"unread":sum(not x['read'] for x in items)}
+
+@app.put("/users/{user_id}/notifications/read-all")
+def read_all(user_id:int):
+    if database.get_user(user_id) is None: raise HTTPException(404,"User not found")
+    return {"updated":database.mark_notifications_read(user_id)}
 
 _DUMMY_HASH = hash_password("fixed-dummy-password")
 
@@ -237,6 +282,10 @@ def get_user_friends(
             )
 
         items = database.list_friends(user_id, limit, offset)
+        users, graph, _ = load_database_structures(); photos=database.users_with_photo()
+        for item in items:
+            friend=item['id']; item['has_photo']=friend in photos
+            item['mutual']=len(graph.friends_of(user_id) & graph.friends_of(friend))
         total = database.count_friends(user_id)
 
         return {
@@ -259,7 +308,11 @@ def add_user_friend(
             raise HTTPException(status_code=404, detail="User not found")
         if database.get_user(friend_id) is None:
             raise HTTPException(status_code=404, detail="Friend not found")
+        if database.are_friends(user_id,friend_id): raise HTTPException(409,"Already friends")
+        users, before, _=load_database_structures()
         created = database.add_friendship(user_id, friend_id)
+        after=before; after.add_friendship(user_id,friend_id)
+        notify_suggestion_changes(before,after,user_id,friend_id)
         return {"user_id": user_id, "friend_id": friend_id, "created": created}
     except HTTPException:
         raise

@@ -590,6 +590,38 @@ def list_friend_requests(user_id: int) -> tuple[list, list]:
             sent=cur.fetchall()
     return received,sent
 
+def answer_friend_request(request_id: int, status: str) -> dict | None:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT from_id,to_id,status FROM public.friend_requests WHERE id=%s FOR UPDATE", (request_id,)); row=cur.fetchone()
+            if not row: return None
+            if row[2] != 'pending': return {"status":row[2],"conflict":True}
+            sender,receiver,_=row
+            cur.execute("UPDATE public.friend_requests SET status=%s WHERE id=%s", (status,request_id))
+            if status=='accepted':
+                a,b=sorted((sender,receiver)); cur.execute("INSERT INTO public.friendships(user_id_1,user_id_2) VALUES(%s,%s) ON CONFLICT DO NOTHING", (a,b))
+                cur.execute("SELECT name FROM public.users WHERE id=%s", (receiver,)); name=cur.fetchone()[0]
+                cur.execute("INSERT INTO public.notifications(user_id,message,actor_id) VALUES(%s,%s,%s)", (sender,f"{name} accepted your friend request.",receiver))
+            return {"status":status,"sender":sender,"receiver":receiver}
+
+def insert_notifications(rows):
+    if not rows: return
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.executemany("INSERT INTO public.notifications(user_id,message,actor_id) VALUES(%s,%s,%s)", rows)
+
+def list_notifications(user_id):
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT n.id,n.message,n.read,n.created_at,n.actor_id,u.name,u.photo IS NOT NULL FROM public.notifications n LEFT JOIN public.users u ON u.id=n.actor_id WHERE n.user_id=%s ORDER BY n.created_at DESC,n.id DESC", (user_id,))
+            return cur.fetchall()
+
+def mark_notifications_read(user_id):
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute('UPDATE public.notifications SET "read"=TRUE WHERE user_id=%s AND "read"=FALSE', (user_id,))
+            return cur.rowcount
+
 
 def average_friends() -> float:
     with _connect() as conn:

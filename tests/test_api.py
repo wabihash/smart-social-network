@@ -163,6 +163,8 @@ class TestAPI(unittest.TestCase):
 
         self.assertEqual(response.status_code, 404)
 
+    @patch("src.api.database.users_with_photo", return_value=set())
+    @patch("src.api.load_database_structures")
     @patch("src.api.database.count_friends", return_value=1)
     @patch(
         "src.api.database.list_friends",
@@ -172,14 +174,17 @@ class TestAPI(unittest.TestCase):
         "src.api.database.get_user",
         return_value={"id": 1, "name": "Abel Tadesse"}
     )
-    def test_list_friends(self, mock_get, mock_list, mock_count):
+    def test_list_friends(self, mock_get, mock_list, mock_count, mock_load, mock_photos):
+        from src.graph import Graph
+        graph=Graph(); graph.add_user(1,"Abel Tadesse"); graph.add_user(2,"Ruth Kebede")
+        mock_load.return_value=({1:"Abel Tadesse",2:"Ruth Kebede"},graph,None)
         response = self.client.get("/users/1/friends")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["total"], 1)
         self.assertEqual(
             response.json()["items"],
-            [{"id": 2, "name": "Ruth Kebede"}]
+            [{"id": 2, "name": "Ruth Kebede", "has_photo": False, "mutual": 0}]
         )
 
     @patch("src.api.database.get_user", return_value=None)
