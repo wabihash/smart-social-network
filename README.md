@@ -117,7 +117,7 @@ npx playwright install chromium
 
 Each run:
 
-1. Run `db/reset_demo.sql`, then `db/seed.sql`, in the Neon SQL editor. The API keeps reads in memory for up to 10 seconds, so the test waits up to 20 seconds for the reset to show.
+1. Reset the data: `.venv\Scripts\python -m src.reset_demo` from the repo root (or run `db/reset_demo.sql`, then `db/seed.sql`, in the Neon SQL editor). The API keeps reads in memory for up to 10 seconds, so the test waits up to 20 seconds for the reset to show.
 2. Start the API (port 8000) and `npm run dev` (port 5173) as in "Run the app".
 3. In `frontend/`, set the demo users' password for this terminal only and run the test:
 
