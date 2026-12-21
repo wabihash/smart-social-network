@@ -10,6 +10,10 @@ branch contains the core user/friendship tables and two social-feature tables:
   requests with `pending`, `accepted`, or `declined` status.
 - `notifications(id, user_id, message, read, created_at)` stores per-user
   notifications and whether each has been read.
+- `users` also has nullable `email`, `password_hash`, `bio`, `photo` and
+  `photo_type` columns. The password hash is never returned by the API; bio and
+  photo limits are enforced by checks for new or updated rows.
+- `notifications.actor_id` optionally identifies the user related to the event.
 
 Foreign keys keep friendship endpoints valid. Check constraints reject blank
 names, self-links, and non-canonical edge ordering. The composite primary key
@@ -24,7 +28,8 @@ messages.
 - `schema.sql`: table definitions, constraints and indexes. Safe to re-run on an
   existing database: it also adds the name-search index and the name-length
   check introduced later (see "Indexes and constraints" below).
-- `seed.sql`: the clean five-user sample dataset from `data/users.csv` and
+- `seed.sql`: the eight-user demo dataset (users 6 to 8 are Abenet Kassa,
+  Abigail Mekonnen and Abraham Desta; they have no friendships) and
   `data/friendships.csv`, plus examples for friend requests and notifications. Safe to rerun.
 - `queries.sql`: examples for reading users, joining friendships, counting rows,
   calculating friend recommendations, and using the friend-request and notification tables.
@@ -36,10 +41,11 @@ messages.
 3. In Neon Console, open the `production` branch, choose `neondb`, and copy the
    connection string. Paste it as the value of `DATABASE_URL` in `.env`.
 4. Keep `.env` private. Never commit or share it.
-5. Create the tables (once, and again after upgrading): run `db/schema.sql` in
-   the Neon SQL Editor, or `psql "$DATABASE_URL" -f db/schema.sql`.
-   Optionally load the sample data with `db/seed.sql`.
-6. Run `python -m src.main` from the project root (interactive database menu).
+5. Apply files in this order: `schema.sql`, `dirty_schema.sql`, `seed.sql`,
+   then `dirty_seed.sql`. Run them in the Neon SQL Editor or with `psql`.
+   The demo password is given separately and is not stored in this repository.
+6. To reset before a presentation, run `reset_demo.sql` then `seed.sql`.
+7. Run `python -m src.main` from the project root (interactive database menu).
 
 Recommendations load only the selected user's friends and their friendships
 from PostgreSQL, then use the existing Python Graph, BFS, mutual-friend
