@@ -4,16 +4,16 @@ All 9 PRs are merged into `main`. Tagged as `phase-2`.
 
 ## Completed features
 
-| Component | Owner | Status | Time complexity |
-|---|---|---|---|
-| Graph (adjacency list) | Kidus | Merged | O(V+E) space |
-| CSV loader + data cleaning | Rebira | Merged | O(n) |
-| Custom queue + BFS (depth 2) | Milki | Merged | O(V+E) |
-| Mutual-friend counting | Mariamawit | Merged | O(V+E) |
-| Merge sort (ranking) | Melat | Merged | O(m log m) |
-| Trie (name prefix search) | Sabah | Merged | O(L + results) |
-| Integration tests + CLI demo | Sara | Merged | — |
-| Repo, merging, report | Wabi | Done | — |
+| Component | Owner | Status | Time complexity | Space complexity |
+|---|---|---|---|---|
+| Graph (adjacency list) | Kidus | Merged | O(1) average per insertion | O(V + E) total |
+| CSV loader + data cleaning | Rebira | Merged | O(n + m) average | O(n + m) |
+| Custom queue + BFS (depth 2) | Milki | Merged | O(V + E) worst case | O(V) |
+| Mutual-friend counting | Mariamawit | Merged | O(C * d²) worst case | O(C * d) |
+| Merge sort (ranking) | Melat | Merged | O(n log n) | O(n) |
+| Trie (name prefix search) | Sabah | Merged |  O(P + K + R²) |  O(R + Lmax) |
+| Integration tests + CLI demo | Sara | Merged | O(V + E + C * d² + C log C) | O(V + E + C * d) |
+| Repo, merging, report | Wabi | Done | — | — |
 
 ## Test results
 
