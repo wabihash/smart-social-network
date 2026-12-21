@@ -274,7 +274,7 @@ def update_profile(user_id: int, name: str, bio: Optional[str], email: Optional[
     try:
         with _connect() as conn:
             with conn.cursor() as cur:
-                cur.execute("UPDATE public.users SET name = %s, bio = %s, email = COALESCE(%s, email) WHERE id = %s", (name, bio, email, user_id))
+                cur.execute("UPDATE public.users SET name = %s, bio = COALESCE(%s, bio), email = COALESCE(%s, email) WHERE id = %s", (name, bio, email, user_id))
                 return cur.rowcount > 0
     except Exception as exc:
         if _sqlstate(exc) == "23505" and getattr(exc, "diag", None) and exc.diag.constraint_name == "users_email_lower_idx":

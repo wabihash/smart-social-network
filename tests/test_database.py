@@ -70,6 +70,23 @@ class TestDatabaseValidation(unittest.TestCase):
 
 
 class TestDatabasePagingQueries(unittest.TestCase):
+    def test_get_user_selects_profile_without_sensitive_columns(self):
+        cursor = _FakeCursor()
+        cursor.fetchone = unittest.mock.Mock(return_value=(2, "A", "a@b", "bio", True))
+        with patch("src.database._connect", return_value=_FakeConnection(cursor)):
+            user = database.get_user(2)
+        self.assertEqual(user, {"id": 2, "name": "A", "email": "a@b", "bio": "bio", "has_photo": True})
+        self.assertNotIn("password_hash", cursor.calls[0][0])
+        self.assertNotIn("photo,", cursor.calls[0][0])
+
+    def test_create_account_returns_public_shape_and_parameterizes_values(self):
+        cursor = _FakeCursor()
+        cursor.fetchone = unittest.mock.Mock(return_value=(5, "A", "a@b"))
+        with patch("src.database._connect", return_value=_FakeConnection(cursor)):
+            user = database.create_account(" A ", "A@B", "hash")
+        self.assertEqual(user, {"id": 5, "name": "A", "email": "a@b", "bio": None, "has_photo": False})
+        self.assertEqual(cursor.calls[0][1], ("A", "a@b", "hash"))
+
     def test_list_friendships_uses_limit_and_offset(self):
         cursor = _FakeCursor([(1, 2), (1, 3)])
         with patch("src.database._connect", return_value=_FakeConnection(cursor)):

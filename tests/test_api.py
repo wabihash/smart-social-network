@@ -62,6 +62,33 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(r.content, b"\x89PNG\r\n\x1a\nabc")
         self.assertEqual(r.headers["content-type"], "image/png")
 
+    @patch("src.api.database.set_photo", return_value=True)
+    def test_photo_upload_and_validation(self, save):
+        raw = b"\x89PNG\r\n\x1a\nabc"
+        import base64
+        valid = "data:image/png;base64," + base64.b64encode(raw).decode()
+        self.assertEqual(self.client.put("/users/1/photo", json={"photo": valid}).status_code, 200)
+        invalid = "data:image/png;base64," + base64.b64encode(b"plain text").decode()
+        self.assertEqual(self.client.put("/users/1/photo", json={"photo": invalid}).status_code, 400)
+        oversized = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"x" * 300000).decode()
+        self.assertEqual(self.client.put("/users/1/photo", json={"photo": oversized}).status_code, 400)
+
+    @patch("src.api.database.clear_photo", return_value=True)
+    def test_delete_photo(self, clear):
+        self.assertEqual(self.client.delete("/users/1/photo").status_code, 204)
+
+    @patch("src.api.database.get_photo", return_value=None)
+    def test_missing_photo(self, photo):
+        self.assertEqual(self.client.get("/users/1/photo").status_code, 404)
+
+    @patch("src.api.database.update_profile", side_effect=__import__("src.database", fromlist=["EmailTakenError"]).EmailTakenError())
+    def test_profile_duplicate_email(self, update):
+        self.assertEqual(self.client.put("/users/1", json={"name":"A","email":"used@example.com"}).status_code, 409)
+
+    @patch("src.api.database.update_profile", return_value=False)
+    def test_profile_unknown_user(self, update):
+        self.assertEqual(self.client.put("/users/999", json={"name":"A"}).status_code, 404)
+
     @patch("src.api.database.count_users", return_value=2)
     @patch(
         "src.api.database.list_users",
