@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { currentUser, incomingRequests, initialNotifications, people, recommendationsFor } from './data.js';
 import SearchScreen from './screens/SearchScreen';
 import WhySuggestedScreen from './screens/WhySuggestedScreen';
+import DismissedScreen from './screens/DismissedScreen';
 
 const screens = [
   { id: '01', name: 'Welcome', public: true },
@@ -14,6 +15,7 @@ const screens = [
   { id: '09', name: 'Friends' },
   { id: '10', name: 'Requests' },
   { id: '11', name: 'Notifications' },
+  { id: '13', name: 'Dismissed' },
 ];
 
 function Avatar({ person, size = '' }) {
@@ -152,6 +154,7 @@ export default function App() {
     if (screen === '09') return <FriendsScreen friends={friends} setFriends={setFriends} />;
     if (screen === '10') return <RequestsScreen friends={friends} setFriends={setFriends} sentRequests={sentRequests} setSentRequests={setSentRequests} />;
     if (screen === '11') return <NotificationsScreen />;
+    if (screen === '13') return <DismissedScreen />;
     return null;
   }
   const isAuth = ['01', '02', '03'].includes(screen);
