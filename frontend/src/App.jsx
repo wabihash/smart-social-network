@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Phone, go } from './components/Layout.jsx';
+import { Shell, go } from './components/Layout.jsx';
 import { SCREENS, loadSavedUser, parseRoute, saveUser } from './lib/helpers.js';
 import { LogInScreen, SignUpScreen, WelcomeScreen } from './screens/AuthScreens.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
@@ -86,5 +86,5 @@ export default function App() {
   // key: a new screen (or a new person on 07/08) starts with fresh state.
   const content = <React.Fragment key={`${screen}/${param || ''}`}>{pages[screen]()}</React.Fragment>;
 
-  return <Phone bar={Boolean(user)} screen={screen} user={user} photoVersion={photoVersion} onLogOut={logOut}>{content}</Phone>;
+  return <Shell bar={Boolean(user)} screen={screen} user={user} photoVersion={photoVersion} onLogOut={logOut}>{content}</Shell>;
 }

@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import Avatar from './Avatar.jsx';
 import Icon from './Icons.jsx';
-import { activeTab } from '../lib/helpers.js';
 
 export function go(screen, param) {
   window.location.hash = param ? `#${screen}/${param}` : `#${screen}`;
@@ -17,33 +16,6 @@ export function BackHeader({ title, back = '04', action = null }) {
       <h1>{title}</h1>
       <span className="ss-header-action">{action}</span>
     </header>
-  );
-}
-
-const TABS = [
-  { key: 'home', label: 'Home', screen: '04', icon: 'home' },
-  { key: 'search', label: 'Search', screen: '06', icon: 'search' },
-  { key: 'suggestions', label: 'Suggestions', screen: '05', icon: 'people' },
-  { key: 'profile', label: 'Profile', screen: '15', icon: 'user' },
-];
-
-export function BottomBar({ screen, onMenu, menuOpen }) {
-  const active = menuOpen ? 'menu' : activeTab(screen);
-  return (
-    <nav className="ss-bottom-bar" aria-label="Main">
-      {TABS.map(tab => (
-        <a key={tab.key} href={`#${tab.screen}`} className={active === tab.key ? 'active' : ''}
-          aria-current={active === tab.key ? 'page' : undefined}>
-          <Icon name={tab.icon} />
-          <span>{tab.label}</span>
-        </a>
-      ))}
-      <button type="button" className={active === 'menu' ? 'active' : ''} onClick={onMenu}
-        aria-label="Open the menu" aria-expanded={menuOpen} aria-controls="ss-menu">
-        <Icon name="menu" />
-        <span>Menu</span>
-      </button>
-    </nav>
   );
 }
 
@@ -67,62 +39,58 @@ export const MENU_GROUPS = [
   ] },
 ];
 
-// The side menu: opened by the Menu tab, closed by X, a tap outside, Escape,
-// or by choosing a screen.
-export function SideMenu({ open, onClose, screen, user, photoVersion, onLogOut }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = event => { if (event.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-  if (!open) return null;
+// Screens 07 and 08 are opened from a suggestion, so they light up that item.
+function sideActive(screen) {
+  return screen === '07' || screen === '08' ? '05' : screen;
+}
+
+// The menu on the left, always shown once you are logged in.
+export function Sidebar({ screen, user, photoVersion, onLogOut }) {
+  const active = sideActive(screen);
   return (
-    <div className="ss-menu-layer">
-      <div className="ss-menu-dim" onClick={onClose} aria-hidden="true" />
-      <aside id="ss-menu" className="ss-side-menu" role="dialog" aria-modal="true" aria-label="Menu">
-        <div className="ss-side-head">
-          <Avatar person={user} me size={44} version={photoVersion} />
+    <aside id="ss-menu" className="ss-sidebar" aria-label="Menu">
+      <a className="ss-brand" href="#04">
+        <span className="ss-brand-mark"><Icon name="network" size={20} /></span>
+        <span>Smart Social Network</span>
+      </a>
+      <nav className="ss-side-list">
+        {MENU_GROUPS.map(group => (
+          <div key={group.title}>
+            <h2 className="ss-side-group">{group.title}</h2>
+            {group.items.map(item => (
+              <a key={item.screen} href={`#${item.screen}`}
+                className={`ss-side-item ${active === item.screen ? 'active' : ''}`}
+                aria-current={active === item.screen ? 'page' : undefined}>
+                <Icon name={item.icon} size={20} />
+                <span>{item.label}</span>
+              </a>
+            ))}
+          </div>
+        ))}
+      </nav>
+      <div className="ss-side-foot">
+        <a className="ss-side-user" href="#14">
+          <Avatar person={user} me size={40} version={photoVersion} />
           <span className="ss-side-name"><strong>{user?.name}</strong><small>{user?.email}</small></span>
-          <button type="button" className="ss-icon-button ss-side-close" onClick={onClose} aria-label="Close the menu" autoFocus>
-            <Icon name="close" size={20} />
-          </button>
-        </div>
-        <nav className="ss-side-list">
-          {MENU_GROUPS.map(group => (
-            <div key={group.title}>
-              <h2 className="ss-side-group">{group.title}</h2>
-              {group.items.map(item => (
-                <a key={item.screen} href={`#${item.screen}`} onClick={onClose}
-                  className={`ss-side-item ${screen === item.screen ? 'active' : ''}`}
-                  aria-current={screen === item.screen ? 'page' : undefined}>
-                  <Icon name={item.icon} size={20} />
-                  <span>{item.label}</span>
-                </a>
-              ))}
-            </div>
-          ))}
-          <button type="button" className="ss-side-item ss-side-logout" onClick={() => { onClose(); onLogOut?.(); }}>
-            <Icon name="logout" size={20} /><span>Log out</span>
-          </button>
-        </nav>
-      </aside>
-    </div>
+        </a>
+        <button type="button" className="ss-side-item ss-side-logout" onClick={() => onLogOut?.()}>
+          <Icon name="logout" size={20} /><span>Log out</span>
+        </button>
+      </div>
+    </aside>
   );
 }
 
-// The phone-width column every screen sits in.
-export function Phone({ children, bar = false, screen, dark = false, user, photoVersion, onLogOut }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => { setMenuOpen(false); }, [screen]);
-  const close = React.useCallback(() => setMenuOpen(false), []);
+// The whole browser window: the sidebar (when logged in) and the screen.
+// Screens that are not logged in (welcome, log in, sign up) use the full
+// width on their own.
+export function Shell({ children, bar = false, screen, dark = false, user, photoVersion, onLogOut }) {
+  if (dark) return <div className="ss-page ss-page-dark">{children}</div>;
+  if (!bar) return <div className="ss-page ss-page-plain"><main className="ss-screen ss-screen-public">{children}</main></div>;
   return (
-    <div className="ss-page">
-      <div className={`ss-phone ${dark ? 'ss-phone-dark' : ''} ${bar ? 'ss-has-bar' : ''}`}>
-        <div className="ss-screen">{children}</div>
-        {bar && <BottomBar screen={screen} menuOpen={menuOpen} onMenu={() => setMenuOpen(!menuOpen)} />}
-        {bar && <SideMenu open={menuOpen} onClose={close} screen={screen} user={user} photoVersion={photoVersion} onLogOut={onLogOut} />}
-      </div>
+    <div className="ss-page ss-app">
+      <Sidebar screen={screen} user={user} photoVersion={photoVersion} onLogOut={onLogOut} />
+      <main className="ss-screen">{children}</main>
     </div>
   );
 }

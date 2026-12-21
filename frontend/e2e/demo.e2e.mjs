@@ -105,7 +105,7 @@ before(async () => {
   console.log(`Database check took ${((Date.now() - started) / 1000).toFixed(1)} s`);
   assert.ok(fresh, `The database is not freshly seeded (suggestions for Abel: ${seen}). Run db/reset_demo.sql, then db/seed.sql.`);
   browser = await chromium.launch();
-  page = await browser.newPage({ viewport: { width: 420, height: 900 } });
+  page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(45000);
   page.on('pageerror', error => pageErrors.push(error.message));
 });
@@ -291,33 +291,20 @@ test('17 performance: the benchmark times every algorithm at four sizes', async 
   assert.equal(await page.locator('.ss-bench-table tbody tr').count(), 7);
 });
 
-test('the bottom bar opens the right screens', async () => {
-  for (const [label, hash] of [['Home', '04'], ['Search', '06'], ['Suggestions', '05'], ['Profile', '15']]) {
-    await page.click(`.ss-bottom-bar >> text=${label}`);
-    await page.waitForURL(new RegExp(`#${hash}$`));
-    await page.waitForSelector(`.ss-bottom-bar a.active:has-text("${label}")`);
-  }
-});
-
-test('the Menu tab opens a side menu that reaches every screen and closes', async () => {
+test('the menu on the left reaches every screen and marks the open one', async () => {
   await open('04');
-  await page.click('[aria-label="Open the menu"]');
   await page.waitForSelector('#ss-menu');
-  assert.equal(await page.locator('.ss-side-item.active').textContent(), 'Home');
-  await page.click('#ss-menu >> text=Performance');
-  await page.waitForURL(/#17$/);
-  await page.waitForSelector('#ss-menu', { state: 'detached' });
-  await page.click('[aria-label="Open the menu"]');
-  await page.click('[aria-label="Close the menu"]');
-  await page.waitForSelector('#ss-menu', { state: 'detached' });
-  await page.click('[aria-label="Open the menu"]');
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('#ss-menu', { state: 'detached' });
-  await page.click('[aria-label="Open the menu"]');
-  await page.click('#ss-menu >> text=My friends');
-  await page.waitForURL(/#09$/);
+  assert.equal(await page.locator('#ss-menu .ss-side-item.active').textContent(), 'Home');
+  for (const [label, hash] of [['Search people', '06'], ['People you may know', '05'], ['My friends', '09'],
+    ['Friend requests', '10'], ['Notifications', '11'], ['My network', '12'], ['Dismissed', '13'],
+    ['Edit profile', '14'], ['Settings', '15'], ['Load data', '16'], ['Performance', '17']]) {
+    await page.click(`#ss-menu a.ss-side-item:has-text("${label}")`);
+    await page.waitForURL(new RegExp(`#${hash}$`));
+    await page.waitForSelector(`#ss-menu .ss-side-item.active:has-text("${label}")`);
+  }
+  await open('07/4');
+  await page.waitForSelector('#ss-menu .ss-side-item.active:has-text("People you may know")');
   await page.goBack();
-  await page.waitForURL(/#17$/);
 });
 
 test('no screen threw a JavaScript error', () => {

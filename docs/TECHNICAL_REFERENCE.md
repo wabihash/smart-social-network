@@ -124,7 +124,7 @@ The screens are a React app in `frontend/` (React 18 and Vite). Each screen has 
 | 16 | Load data (cleaning report) | `CleaningReportScreen.jsx` | `GET /cleaning-report` |
 | 17 | Performance | `PerformanceScreen.jsx` | `GET /benchmark` |
 
-Shared parts are in `frontend/src/components/`: `Layout.jsx` has the phone frame, the bottom bar (Home, Search, Suggestions, Profile) and the ☰ Menu side drawer that links to every screen. Screens 01, 02, 03 and 16 can be opened without logging in; the others send you to Log in first.
+Shared parts are in `frontend/src/components/`: `Layout.jsx` has the full-screen layout: a menu on the left that links to every screen and marks the open one, and the screen itself on the right. Screens 01, 02, 03 and 16 can be opened without logging in; the others send you to Log in first.
 
 ## 6. Tests
 
@@ -136,7 +136,7 @@ One file per module in `tests/`. The loader has two files: `tests/test_loader.py
 | Frontend helpers | `cd frontend` then `npm test` | 13 tests |
 | End to end (real browser, needs API, screens and `DEMO_PASSWORD`) | `cd frontend` then `npm run e2e` | 16 steps |
 
-The end-to-end test walks through every screen from 01 to 17 in a real browser, including the bottom bar and the ☰ Menu, and fails if any screen throws an error.
+The end-to-end test walks through every screen from 01 to 17 in a real browser, including the menu on the left, and fails if any screen throws an error.
 
 ## 7. Running against the database
 
