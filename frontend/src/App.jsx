@@ -3,6 +3,7 @@ import { currentUser, incomingRequests, initialNotifications, people, recommenda
 import SearchScreen from './screens/SearchScreen';
 import WhySuggestedScreen from './screens/WhySuggestedScreen';
 import DismissedScreen from './screens/DismissedScreen';
+import ProfileScreen from './screens/ProfileScreen';
 
 const screens = [
   { id: '01', name: 'Welcome', public: true },
@@ -16,6 +17,7 @@ const screens = [
   { id: '10', name: 'Requests' },
   { id: '11', name: 'Notifications' },
   { id: '13', name: 'Dismissed' },
+  { id: '14', name: 'Profile' },
 ];
 
 function Avatar({ person, size = '' }) {
@@ -155,6 +157,7 @@ export default function App() {
     if (screen === '10') return <RequestsScreen friends={friends} setFriends={setFriends} sentRequests={sentRequests} setSentRequests={setSentRequests} />;
     if (screen === '11') return <NotificationsScreen />;
     if (screen === '13') return <DismissedScreen />;
+    if (screen === '14') return <ProfileScreen />;
     return null;
   }
   const isAuth = ['01', '02', '03'].includes(screen);

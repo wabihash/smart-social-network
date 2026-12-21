@@ -20,3 +20,15 @@ export function whySuggested(userId, candidateId) {
 export function dismissed(userId) {
   return get(`/dismissed?user_id=${userId}`);
 }
+export function getUser(userId) {
+  return get(`/users/${userId}`);
+}
+
+export function updateUser(userId, name) {
+  return fetch(`${API_BASE}/users/${userId}?name=${encodeURIComponent(name)}`, {
+    method: "PUT",
+  }).then((r) => {
+    if (!r.ok) throw new Error(`updateUser failed: ${r.status}`);
+    return r.json();
+  });
+}

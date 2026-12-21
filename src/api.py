@@ -201,3 +201,23 @@ def get_dismissed(user_id: int = Query(gt=0)):
         raise
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+# Update a user's profile (name)
+@app.put("/users/{user_id}")
+def update_user_profile(
+    user_id: int = Path(gt=0),
+    name: str = Query(min_length=1, max_length=200)
+):
+    try:
+        existing = database.get_user(user_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        changed = database.update_user(user_id, name)
+        if not changed:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        return database.get_user(user_id)
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
