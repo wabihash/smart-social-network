@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException, Query, Path
+from fastapi.middleware.cors import CORSMiddleware
 from src import database
 
 app = FastAPI(
@@ -6,7 +7,13 @@ app = FastAPI(
     description="Backend API for the Smart Social Network project.",
     version="1.0.0"
 )
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/")
 def home():
