@@ -1,0 +1,155 @@
+/* Phase 5 shared layout: a phone-width column with a bottom bar, like the
+   proposal mockups. Every class starts with ss- so it never clashes with the
+   older styles.css rules. */
+:root {
+  --ss-green: #0f6b5a;
+  --ss-green-dark: #0b4f43;
+  --ss-green-deep: #0d4a3e;
+  --ss-pale: #e3f1eb;
+  --ss-page: #f5f4ef;
+  --ss-ink: #18261f;
+  --ss-muted: #6f7d76;
+  --ss-line: #e6ebe7;
+  --ss-red: #c2413a;
+  --ss-radius: 16px;
+  --ss-phone: 400px;
+}
+
+body { background: #e9e8e1; }
+
+.ss-page { min-height: 100vh; display: flex; justify-content: center; }
+.ss-phone {
+  position: relative; width: 100%; max-width: var(--ss-phone); min-height: 100vh;
+  background: var(--ss-page); color: var(--ss-ink);
+  box-shadow: 0 0 0 1px #00000008, 0 10px 40px #1a2b2314;
+  display: flex; flex-direction: column;
+}
+.ss-phone-dark { background: linear-gradient(170deg, #11735f, var(--ss-green-deep) 70%); color: #fff; }
+.ss-screen { flex: 1; padding: 18px 20px 28px; }
+.ss-has-bar .ss-screen { padding-bottom: 96px; }
+
+/* Bottom bar */
+.ss-bottom-bar {
+  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); z-index: 20;
+  width: 100%; max-width: var(--ss-phone); display: grid; grid-template-columns: repeat(4, 1fr);
+  padding: 8px 6px calc(10px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--ss-line);
+}
+.ss-bottom-bar a {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0;
+  color: #8a968f; text-decoration: none; font-size: 11px; font-weight: 600; border-radius: 12px;
+}
+.ss-bottom-bar a.active { color: var(--ss-green); }
+.ss-bottom-bar a.active .ss-icon { background: var(--ss-pale); border-radius: 999px; padding: 3px 14px; box-sizing: content-box; }
+.ss-bottom-bar a:focus-visible { outline: 3px solid #8ccbb5; }
+
+/* Headers */
+.ss-back-header { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; margin: 0 0 18px; }
+.ss-back-header h1 { margin: 0; text-align: center; font: 700 18px Manrope, 'DM Sans', sans-serif; letter-spacing: -.3px; }
+.ss-header-action { display: flex; justify-content: flex-end; }
+.ss-icon-button {
+  width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%;
+  background: #fff; color: var(--ss-ink); box-shadow: 0 1px 3px #0000000f;
+}
+.ss-icon { flex: none; }
+
+/* Text */
+.ss-muted { color: var(--ss-muted); }
+.ss-section-title { margin: 24px 4px 10px; color: var(--ss-muted); font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+
+/* Buttons */
+.ss-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  min-height: 52px; padding: 0 20px; border: 1.5px solid transparent; border-radius: 999px;
+  font-size: 15px; font-weight: 700; text-decoration: none; transition: transform .15s, background .15s;
+}
+.ss-button:active { transform: scale(.98); }
+.ss-button-primary { background: var(--ss-green); color: #fff; }
+.ss-button-primary:hover { background: var(--ss-green-dark); }
+.ss-button-white { background: #fff; color: var(--ss-green-deep); }
+.ss-button-ghost { background: transparent; color: #fff; border-color: #ffffff8c; }
+.ss-button-ghost:hover { background: #ffffff14; }
+.ss-button-danger { margin-top: 28px; background: #fff; color: var(--ss-red); border-color: #f1d3d0; }
+.ss-button-danger:hover { background: #fdf3f2; }
+.ss-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border: 0; border-radius: 999px;
+  background: var(--ss-pale); color: var(--ss-green); font-size: 13px; font-weight: 700;
+}
+.ss-link-button { border: 0; background: none; color: var(--ss-muted); font-size: 13px; text-decoration: underline; }
+.ss-stack { display: grid; gap: 12px; }
+
+/* Avatars */
+.ss-avatar {
+  flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 50%;
+  font-weight: 800; letter-spacing: .3px; background: var(--ss-pale); color: var(--ss-green);
+}
+.ss-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ss-avatar-me { background: var(--ss-green-deep); color: #fff; }
+
+/* Cards and menu rows */
+.ss-card { background: #fff; border-radius: var(--ss-radius); box-shadow: 0 1px 3px #0000000a; }
+.ss-menu { overflow: hidden; }
+.ss-menu-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0;
+  border-bottom: 1px solid var(--ss-line); background: none; color: var(--ss-ink); text-align: left;
+  text-decoration: none; font-size: 15px; font-weight: 600;
+}
+.ss-menu-row:last-child { border-bottom: 0; }
+.ss-menu-row:hover { background: #fafbf9; }
+.ss-menu-row > .ss-icon { color: #a4aea9; }
+.ss-row-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; background: var(--ss-pale); color: var(--ss-green); }
+.ss-row-label { flex: 1; display: grid; }
+.ss-row-label small { color: var(--ss-muted); font-weight: 500; font-size: 12px; }
+.ss-badge { min-width: 22px; padding: 2px 7px; border-radius: 999px; background: var(--ss-green); color: #fff; font-size: 11px; text-align: center; }
+
+/* Forms */
+.ss-form { display: grid; gap: 16px; }
+.ss-form label { display: grid; gap: 7px; font-size: 13px; font-weight: 700; color: #34453d; }
+.ss-form input, .ss-form textarea {
+  width: 100%; box-sizing: border-box; min-height: 50px; padding: 13px 15px; border: 1.5px solid #dde5e0;
+  border-radius: 14px; background: #fff; color: var(--ss-ink); font-size: 15px; resize: vertical;
+}
+.ss-form input:focus, .ss-form textarea:focus { outline: none; border-color: var(--ss-green); }
+.ss-form .ss-button { margin-top: 6px; }
+.ss-count { justify-self: end; color: var(--ss-muted); font-weight: 500; }
+.ss-count.over { color: var(--ss-red); }
+.ss-message { margin: 0; padding: 11px 14px; border-radius: 12px; font-size: 13px; }
+.ss-message-error { background: #fbeceb; color: #9c2f29; }
+.ss-message-ok { background: var(--ss-pale); color: var(--ss-green-dark); }
+
+/* 01 Welcome */
+.ss-welcome { min-height: calc(100vh - 46px); display: flex; flex-direction: column; justify-content: space-between; gap: 24px; padding-top: 30px; }
+.ss-welcome-art { width: 100%; height: auto; }
+.ss-welcome-art line { stroke: #ffffff59; stroke-width: 1.5; }
+.ss-welcome-art circle { fill: #bfe3d4; stroke: #ffffff; stroke-width: 2; }
+.ss-welcome-art circle.me { fill: #ffffff; }
+.ss-welcome-copy h1 { margin: 0 0 12px; font: 800 34px/1.1 Manrope, 'DM Sans', sans-serif; letter-spacing: -1.2px; }
+.ss-welcome-copy p { margin: 0; font-size: 16px; line-height: 1.5; color: #d5ece2; }
+
+/* 02 / 03 auth */
+.ss-auth h1 { margin: 6px 0 8px; font: 800 28px Manrope, 'DM Sans', sans-serif; letter-spacing: -.8px; }
+.ss-auth > p { margin: 0 0 26px; font-size: 15px; line-height: 1.5; }
+.ss-switch { margin: 22px 0 0; text-align: center; color: var(--ss-muted); font-size: 14px; }
+.ss-switch a { color: var(--ss-green); font-weight: 700; }
+
+/* 15 Settings */
+.ss-profile-header { display: flex; align-items: center; gap: 14px; padding: 18px; border-radius: var(--ss-radius); background: #fff; }
+.ss-profile-header h1 { margin: 0 0 3px; font: 800 20px Manrope, 'DM Sans', sans-serif; }
+.ss-profile-header p { margin: 0; font-size: 13px; word-break: break-all; }
+
+/* 14 Edit profile */
+.ss-edit-photo { display: grid; justify-items: center; gap: 12px; margin: 6px 0 24px; }
+.ss-photo-actions { display: flex; align-items: center; gap: 14px; }
+
+/* Older screens shown inside the phone column until they are rebuilt. */
+.ss-screen .page-heading h1 { font-size: 24px; }
+.ss-screen .suggestion-grid { grid-template-columns: 1fr; }
+.ss-screen .person-card, .ss-screen .request-card { flex-wrap: wrap; }
+.ss-screen .suggestion-actions, .ss-screen .request-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ss-screen .stat-strip { gap: 24px; justify-content: space-between; }
+.ss-screen .form-stack, .ss-screen .search-box { max-width: 100% !important; }
+.ss-screen canvas { width: 100%; height: auto; }
+.ss-screen .api-warning { padding: 10px 12px; border-radius: 12px; background: #fff4e5; color: #8a5a16; font-size: 12px; }
+
+@media (min-width: 440px) {
+  .ss-page { padding: 0; }
+}
