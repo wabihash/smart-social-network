@@ -50,7 +50,7 @@ Both parts must run at the same time, each in its own terminal, from the project
 
 Every database query travels to Neon and back, which can take a few hundred milliseconds. The API therefore keeps the results of read-only queries in memory for 10 seconds (`SSN_CACHE_SECONDS`, set it to `0` to turn this off). Any change made through the API (sign up, add friend, accept, dismiss, photo...) empties that memory at once, so the screens always show their own changes immediately. A change made outside the API, such as a reset in the Neon SQL editor, shows up within 10 seconds, or straight away if you restart the API.
 
-The first request after Neon has been idle can take 10 seconds or more while Neon wakes up. Open the app a minute before presenting.
+Neon puts the database to sleep after about 5 minutes without queries, and waking it takes 10 seconds or more. So while the API runs, it sends Neon one tiny query at start-up and then every 4 minutes (`SSN_KEEP_AWAKE_SECONDS`, `0` turns it off). Start the API a minute before presenting and the first click is already fast.
 
 ## API endpoints
 

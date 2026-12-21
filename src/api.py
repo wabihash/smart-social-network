@@ -10,11 +10,47 @@ from src.main import load_database_structures, recommend
 from src.queue import Queue
 from src.bfs import bfs_depth2
 from src.mutual import count_mutuals
+from contextlib import asynccontextmanager
+import os
+import threading
+
+
+# Neon puts the database to sleep after about 5 minutes without queries, and
+# the first query after that waits 10 seconds or more for it to wake up. While
+# the API runs, a small background query every 4 minutes keeps it awake; the
+# first one runs at start-up, so the database is already warm for the first
+# click. SSN_KEEP_AWAKE_SECONDS=0 turns it off.
+def _keep_awake_seconds() -> float:
+    try:
+        return float(os.getenv("SSN_KEEP_AWAKE_SECONDS", "240"))
+    except ValueError:
+        return 240.0
+
+
+def _keep_neon_awake(stop: threading.Event) -> None:
+    while True:
+        try:
+            database.count_users()
+        except Exception:
+            pass   # a failed ping is retried next time; requests report their own errors
+        if stop.wait(_keep_awake_seconds()):
+            return
+
+
+@asynccontextmanager
+async def lifespan(app):
+    stop = threading.Event()
+    if _keep_awake_seconds() > 0:
+        threading.Thread(target=_keep_neon_awake, args=(stop,), daemon=True, name="keep-neon-awake").start()
+    yield
+    stop.set()
+
 
 app = FastAPI(
     title="Smart Social Network API",
     description="Backend API for the Smart Social Network project.",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 app.add_middleware(
     CORSMiddleware,
