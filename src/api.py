@@ -1,0 +1,177 @@
+from fastapi import FastAPI, HTTPException, Query, Path
+from fastapi.middleware.cors import CORSMiddleware
+from src import database
+
+app = FastAPI(
+    title="Smart Social Network API",
+    description="Backend API for the Smart Social Network project.",
+    version="1.0.0"
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+@app.get("/")
+def home():
+    return {
+        "message": "Smart Social Network API is running!"
+    }
+
+
+@app.get("/health")
+def health_check():
+    return {
+        "status": "healthy"
+    }
+
+
+# Search users by name prefix
+# Keep this route before /users/{user_id}.
+@app.get("/users/search")
+def search_users(
+    prefix: str = Query(min_length=1),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0)
+):
+    try:
+        items = database.search_users_by_prefix(prefix, limit, offset)
+        total = database.count_users_by_prefix(prefix)
+
+        return {
+            "items": items,
+            "limit": limit,
+            "offset": offset,
+            "total": total
+        }
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+# List all users
+@app.get("/users")
+def get_users(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0)
+):
+    try:
+        items = database.list_users(limit, offset)
+        total = database.count_users()
+
+        return {
+            "items": items,
+            "limit": limit,
+            "offset": offset,
+            "total": total
+        }
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+# Get one user's profile
+@app.get("/users/{user_id}")
+def get_user(
+    user_id: int = Path(gt=0)
+):
+    try:
+        user = database.get_user(user_id)
+
+        if user is None:
+            raise HTTPException(
+                status_code=404,
+                detail="User not found"
+            )
+
+        return user
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+# List a user's friends
+@app.get("/users/{user_id}/friends")
+def get_user_friends(
+    user_id: int = Path(gt=0),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0)
+):
+    try:
+        user = database.get_user(user_id)
+
+        if user is None:
+            raise HTTPException(
+                status_code=404,
+                detail="User not found"
+            )
+
+        items = database.list_friends(user_id, limit, offset)
+        total = database.count_friends(user_id)
+
+        return {
+            "items": items,
+            "limit": limit,
+            "offset": offset,
+            "total": total
+        }
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+# Why a user is suggested: connection path + shared friends
+@app.get("/why-suggested")
+def get_why_suggested(
+    user_id: int = Query(gt=0),
+    candidate_id: int = Query(gt=0)
+):
+    try:
+        user = database.get_user(user_id)
+        candidate = database.get_user(candidate_id)
+        if user is None:
+            raise HTTPException(status_code=404, detail="User not found")
+        if candidate is None:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+
+        shared = database.get_mutual_friends(user_id, candidate_id) or []
+
+        # Path: you -> any shared friend -> candidate (candidates are depth 2)
+        path = [user_id]
+        path_names = [user["name"]]
+        if shared:
+            first = shared[0]
+            path.append(first["id"])
+            path_names.append(first["name"])
+        path.append(candidate_id)
+        path_names.append(candidate["name"])
+
+        return {
+            "user_id": user_id,
+            "candidate_id": candidate_id,
+            "path": path,
+            "path_names": path_names,
+            "shared_friends": shared,
+        }
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+# Dismissed suggestions for a user
+@app.get("/dismissed")
+def get_dismissed(user_id: int = Query(gt=0)):
+    try:
+        user = database.get_user(user_id)
+        if user is None:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        dismissed_ids = database.list_dismissed(user_id)
+        dismissed = []
+        for did in dismissed_ids:
+            person = database.get_user(did)
+            if person is not None:
+                dismissed.append({"id": did, "name": person["name"]})
+
+        return {"dismissed": dismissed}
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
