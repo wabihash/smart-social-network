@@ -91,6 +91,37 @@ python -m unittest discover -s tests -t .
 
 The unit tests use CSV fixtures and mocked database connections, so they do not require a Neon connection. Any live database integration tests should use a separate test database/branch, never production data.
 
+Frontend tests (screen list, routes, helpers, and that every screen uses the live API):
+
+```powershell
+cd frontend
+npm test
+```
+
+### End-to-end test (the whole demo in a real browser)
+
+`frontend/e2e/demo.e2e.mjs` runs the demo from the build plan against the real API, the real database and the real screens: cleaning report, sign up, log in, edit profile and photo, suggestions, dismiss and undo, why suggested, search, my network, my friends, friend requests, notifications and the bottom bar. It changes the data, so reset the database before every run.
+
+One-time setup, in `frontend/`:
+
+```powershell
+npm install --no-save playwright
+npx playwright install chromium
+```
+
+Each run:
+
+1. Run `db/reset_demo.sql`, then `db/seed.sql`, in the Neon SQL editor.
+2. Start the API (port 8000) and `npm run dev` (port 5173) as in "Run the app".
+3. In `frontend/`, set the demo users' password for this terminal only and run the test:
+
+```powershell
+$env:DEMO_PASSWORD = "<demo password>"
+npm run e2e
+```
+
+The password is never written into the repo. Run it on a test copy of the data, never on real users.
+
 ## Architecture
 
 - `src/database.py`: Neon/PostgreSQL persistence and SQL operations.
