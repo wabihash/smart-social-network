@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { friends as loadFriends, notifications as loadNotifications, suggestions as loadSuggestions } from '../api.js';
 import Avatar from '../components/Avatar.jsx';
 import Icon from '../components/Icons.jsx';
-import { Message } from '../components/Layout.jsx';
+import { EmptyState, Message } from '../components/Layout.jsx';
 import PersonRow, { AddButton } from '../components/PersonRow.jsx';
 import { firstName, mutualText } from '../lib/helpers.js';
 
@@ -30,8 +30,9 @@ export default function HomeScreen({ user, photoVersion }) {
           <small className="ss-muted">Welcome back, {firstName(user.name)}</small>
           <h1>Your network</h1>
         </div>
-        <a className="ss-icon-button ss-bell" href="#11" aria-label="Notifications">
-          <Icon name="bell" />{unread > 0 && <span className="ss-dot" />}
+        <a className={`ss-icon-button ss-bell ${unread > 0 ? 'ss-bell-new' : ''}`} href="#11"
+          aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}>
+          <Icon name="bell" />{unread > 0 && <span className="ss-badge">{unread > 9 ? '9+' : unread}</span>}
         </a>
         <a href="#15" aria-label="Profile and settings"><Avatar person={user} me size={44} version={photoVersion} /></a>
       </header>
@@ -41,10 +42,10 @@ export default function HomeScreen({ user, photoVersion }) {
       {loading && <p className="ss-muted">Loading…</p>}
 
       {empty && (
-        <div className="ss-empty">
-          <Icon name="people" size={32} />
-          <p>No friends yet. Search for someone you know to get started.</p>
-        </div>
+        <EmptyState icon="people" title="Welcome! Let’s find your friends"
+          action={<a className="ss-pill ss-pill-solid" href="#06">Search people</a>}>
+          Search for someone you know. Once you have friends, we suggest people you may know.
+        </EmptyState>
       )}
 
       {friendList && friendList.length > 0 && (

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { dismissed as loadDismissed, undoDismiss } from '../api.js';
-import { BackHeader, Message } from '../components/Layout.jsx';
+import { BackHeader, EmptyState, Message } from '../components/Layout.jsx';
 import PersonRow from '../components/PersonRow.jsx';
 import { mutualText } from '../lib/helpers.js';
 
@@ -28,7 +28,7 @@ export default function DismissedScreen({ user }) {
       <p className="ss-muted ss-lead">People you hid from suggestions</p>
       <Message>{error}</Message>
       {items === null && !error && <p className="ss-muted">Loading…</p>}
-      {items && items.length === 0 && <div className="ss-empty"><p>You have not dismissed anyone.</p></div>}
+      {items && items.length === 0 && <EmptyState icon="hidden" title="Nothing hidden">People you dismiss from suggestions show up here, so you can bring them back.</EmptyState>}
       {items && items.length > 0 && (
         <div className="ss-card ss-list">
           {items.map(person => (
@@ -37,7 +37,7 @@ export default function DismissedScreen({ user }) {
           ))}
         </div>
       )}
-      <p className="ss-note">Undo puts a person back into your People You May Know list.</p>
+      {items && items.length > 0 && <p className="ss-note">Undo puts a person back into your People You May Know list.</p>}
     </>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { dismiss, suggestions as loadSuggestions, undoDismiss } from '../api.js';
 import Avatar from '../components/Avatar.jsx';
-import { BackHeader, Message } from '../components/Layout.jsx';
+import { BackHeader, EmptyState, Message } from '../components/Layout.jsx';
 import PersonRow, { AddButton } from '../components/PersonRow.jsx';
 import { mutualText } from '../lib/helpers.js';
 
@@ -45,7 +45,12 @@ export default function SuggestionsScreen({ user }) {
         </div>
       )}
       {items === null && !error && <p className="ss-muted">Loading…</p>}
-      {items && items.length === 0 && <div className="ss-empty"><p>No more suggestions right now. Add friends to see new people here.</p></div>}
+      {items && items.length === 0 && (
+        <EmptyState icon="people" title="You’re all caught up"
+          action={<a className="ss-pill ss-pill-solid" href="#06">Search people</a>}>
+          Add more friends and new people you may know will show up here.
+        </EmptyState>
+      )}
       {top && (
         <div className="ss-top-match">
           <span className="ss-tag">TOP MATCH</span>

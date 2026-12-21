@@ -139,7 +139,7 @@ test('01 to 03 sign up, duplicate email, wrong password, log out and log in', as
   await page.waitForURL(/#04$/);
   await settle();
   assertInOrder(await textOf('.ss-home'), ['Welcome back, Test']);
-  assertInOrder(await textOf('.ss-home'), ['No friends yet']);
+  assertInOrder(await textOf('.ss-home'), ['Let’s find your friends']);
   await logOut();
 
   await open('02');
@@ -202,7 +202,7 @@ test('13 dismiss Dawit, see him on Dismissed, Undo puts him back', async () => {
   await open('13');
   assertInOrder(await textOf('.ss-list'), ['Dawit Alemu 1 mutual friend']);
   await page.click('text=Undo');
-  await page.waitForSelector('text=You have not dismissed anyone.');
+  await page.waitForSelector('text=Nothing hidden');
   await open('05');
   assertInOrder(await textOf('.ss-list'), ['Dawit Alemu']);
 });
@@ -269,8 +269,18 @@ test('11 notifications for Abenet and Ruth, and Mark all read', async () => {
   await logIn('abenet@example.com');
   await open('11');
   assertInOrder(await textOf('.ss-screen'), ['Abel Tadesse accepted your friend request.']);
+  const unread = await page.locator('.ss-note-item.unread').count();
+  assert.ok(unread > 0);
+  await open('04');
+  await page.waitForSelector('.ss-bell-new .ss-badge');
+  assert.equal(await page.locator('.ss-bell .ss-badge').textContent(), String(unread), 'the bell badge matches the unread list');
+  await open('11');
   await page.click('text=Mark all read');
   await page.waitForFunction(() => document.querySelectorAll('.ss-note-item.unread').length === 0);
+  await open('04');
+  await page.waitForSelector('.ss-home-header');
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('.ss-bell .ss-badge').count(), 0, 'no badge once everything is read');
 
   await logOut();
   await logIn('ruth@example.com');

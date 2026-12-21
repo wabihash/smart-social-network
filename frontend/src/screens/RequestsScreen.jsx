@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { answerFriendRequest, friendRequests } from '../api.js';
 import Avatar from '../components/Avatar.jsx';
-import { BackHeader, Message } from '../components/Layout.jsx';
+import { BackHeader, EmptyState, Message } from '../components/Layout.jsx';
 import PersonRow from '../components/PersonRow.jsx';
 import { mutualText } from '../lib/helpers.js';
 
@@ -34,7 +34,7 @@ export default function RequestsScreen({ user }) {
       {data && (
         <>
           <div className="ss-section-head"><h2>Received</h2><span className="ss-muted ss-small">{data.received.length}</span></div>
-          {data.received.length === 0 && <div className="ss-empty"><p>No requests waiting.</p></div>}
+          {data.received.length === 0 && <EmptyState icon="request" title="No new requests">When someone adds you, you can accept them here.</EmptyState>}
           {data.received.map(request => (
             <div className="ss-card ss-request" key={request.id}>
               <div className="ss-request-person">
@@ -49,7 +49,7 @@ export default function RequestsScreen({ user }) {
           ))}
 
           <div className="ss-section-head"><h2>Sent</h2><span className="ss-muted ss-small">{sent.length}</span></div>
-          {sent.length === 0 ? <div className="ss-empty"><p>You have no requests waiting for an answer.</p></div> : (
+          {sent.length === 0 ? <EmptyState icon="plus" title="Nothing waiting">Requests you send stay here until the other person answers.</EmptyState> : (
             <div className="ss-card ss-list">
               {sent.map(request => (
                 <PersonRow key={request.id} person={request.to} action={<span className="ss-pill ss-pill-pending">Pending</span>} />

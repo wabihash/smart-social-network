@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { addFriend, friends as loadFriends, removeFriend, search } from '../api.js';
 import Icon from '../components/Icons.jsx';
-import { BackHeader, Message } from '../components/Layout.jsx';
+import { BackHeader, EmptyState, Message } from '../components/Layout.jsx';
 import PersonRow from '../components/PersonRow.jsx';
 import { mutualText } from '../lib/helpers.js';
 
@@ -48,7 +48,9 @@ export default function FriendsScreen({ user }) {
       </label>
       <Message>{error}</Message>
       {items === null && !error && <p className="ss-muted">Loading…</p>}
-      {items && items.length === 0 && !text && <div className="ss-empty"><p>No friends yet. Type a name above to find someone.</p></div>}
+      {items && items.length === 0 && !text && (
+        <EmptyState icon="user" title="No friends yet">Type a name above to find someone you know.</EmptyState>
+      )}
       {shown.length > 0 && (
         <div className="ss-card ss-list">
           {shown.map(friend => (
@@ -62,8 +64,12 @@ export default function FriendsScreen({ user }) {
       )}
       {text && shown.length === 0 && (
         <>
-          <p className="ss-count-line">No friend matches ‘{query.trim()}’. People in the network:</p>
-          {others.length === 0 ? <p className="ss-muted">Nobody found.</p> : (
+          {others.length > 0 && <p className="ss-count-line">None of your friends is called ‘{query.trim()}’. People in the network:</p>}
+          {others.length === 0 ? (
+            <EmptyState icon="search" title={`No one named ‘${query.trim()}’`}>
+              They may not have joined yet. Check the spelling or try fewer letters.
+            </EmptyState>
+          ) : (
             <div className="ss-card ss-list">
               {others.map(person => (
                 <PersonRow key={person.id} person={person} subtitle={mutualText(person.mutual)}
