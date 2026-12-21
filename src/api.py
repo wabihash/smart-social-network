@@ -124,8 +124,8 @@ def _report_json(report):
     return {
         "loaded": report["loaded"],
         "skipped": [
-            {"line": line, "reason": reason}
-            for line, reason in report["skipped"]
+            {"row_id": row_id, "reason": reason}
+            for row_id, reason in report["skipped"]
         ],
     }
 
@@ -246,25 +246,3 @@ def get_user_network(user_id: int = Path(gt=0)):
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 # Cleaning report for screen 16: the dirty tables and what the loader skipped
-@app.get("/cleaning-report")
-def get_cleaning_report():
-    try:
-        from src.loader import load_network
-
-        users, friendships, user_report, friendship_report = load_network(dirty=True)
-
-        def shape(report):
-            return {
-                "loaded": report["loaded"],
-                "skipped": [
-                    {"row_id": row_id, "reason": reason}
-                    for row_id, reason in report["skipped"]
-                ],
-            }
-
-        return {
-            "users": shape(user_report),
-            "friendships": shape(friendship_report),
-        }
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))

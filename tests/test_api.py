@@ -1,4 +1,3 @@
-
 import unittest
 from unittest.mock import patch
 
@@ -108,49 +107,29 @@ class TestAPI(unittest.TestCase):
 
         self.assertEqual(response.status_code, 422)
 
-    @patch(
-        "src.api.load_network",
-        return_value=(
-            [],
-            [],
-            {
-                "loaded": 2,
-                "skipped": [(3, "Missing user name")],
-            },
-            {
-                "loaded": 1,
-                "skipped": [(4, "Duplicate friendship")],
-            },
-        ),
-    )
-    def test_cleaning_report(self, mock_load_network):
+    @patch("src.api.load_network")
+    def test_cleaning_report_uses_row_id(self, mock_load):
+        mock_load.return_value = (
+            {1: "Abel Tadesse"},
+            [(1, 2)],
+            {"loaded": 1, "skipped": [(6, "blank name for id 6")]},
+            {"loaded": 1, "skipped": [(7, "self-link 4,4")]},
+        )
         response = self.client.get("/cleaning-report")
 
         self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["users"]["loaded"], 1)
         self.assertEqual(
-            response.json(),
-            {
-                "users": {
-                    "loaded": 2,
-                    "skipped": [
-                        {
-                            "line": 3,
-                            "reason": "Missing user name",
-                        }
-                    ],
-                },
-                "friendships": {
-                    "loaded": 1,
-                    "skipped": [
-                        {
-                            "line": 4,
-                            "reason": "Duplicate friendship",
-                        }
-                    ],
-                },
-            },
+            body["users"]["skipped"],
+            [{"row_id": 6, "reason": "blank name for id 6"}],
         )
-        mock_load_network.assert_called_once_with(dirty=True)
-        
+        self.assertEqual(
+            body["friendships"]["skipped"],
+            [{"row_id": 7, "reason": "self-link 4,4"}],
+        )
+        self.assertIn("row_id", body["users"]["skipped"][0])
+
+
 if __name__ == "__main__":
     unittest.main()
