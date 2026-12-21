@@ -16,7 +16,7 @@ export default function CleaningReportScreen({ signedIn }) {
   return (
     <>
       <BackHeader title="Load data" back={signedIn ? '15' : '01'} />
-      <p className="ss-muted ss-lead">Read users and friendships from the database, then build the network.</p>
+      <p className="ss-muted ss-lead">Our loader tested on a deliberately messy copy of the data in Neon.</p>
       <Message>{error}</Message>
       {!data && !error && <p className="ss-muted">Loading…</p>}
       {data && (
@@ -49,7 +49,7 @@ export default function CleaningReportScreen({ signedIn }) {
               );
             })}
           </div>
-          <a className="ss-button ss-button-primary ss-build" href="#04">Build the network</a>
+          <a className="ss-button ss-button-primary ss-build" href="#04">Go to the app</a>
         </>
       )}
     </>

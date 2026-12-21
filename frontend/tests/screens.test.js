@@ -87,7 +87,7 @@ test('every screen calls the live API it needs', async () => {
   assert.match(requests, />Decline</);
   assert.match(requests, /Pending/);
   assert.match(await read('NotificationsScreen.jsx'), /markAllRead\(user\.id\)/);
-  assert.match(await read('CleaningReportScreen.jsx'), /Build the network/);
+  assert.match(await read('CleaningReportScreen.jsx'), /Go to the app/);
 });
 
 test('notification times and grouping', () => {
