@@ -14,11 +14,22 @@ and the algorithm modules depend on them. Internally this module:
   ``ValueError`` messages;
 * writes degree/friend queries so PostgreSQL can use the friendship indexes
   (``a = x OR b = x`` joins cannot), see db/schema.sql;
-* keeps all values parameterised (no string-built SQL anywhere).
+* keeps all values parameterised (no string-built SQL anywhere);
+* keeps the results of read-only queries in memory for a few seconds
+  (SSN_CACHE_SECONDS, default 10; 0 turns it off). Neon is far away, so each
+  query costs a network round trip; the screens ask for the same data on
+  almost every click. Any write through this module empties the cache at
+  once, so the app never shows its own stale data. Changes made outside the
+  API (for example a reset in the Neon SQL editor) show up within
+  SSN_CACHE_SECONDS.
 """
 
 import atexit
+import contextvars
+import copy
+import functools
 import os
+import threading
 import time
 from typing import Optional
 
@@ -32,6 +43,7 @@ _conn = None
 _conn_url = None
 _last_used = 0.0
 _dotenv_loaded = False
+_session_lock = threading.RLock()
 
 
 # ---------------------------------------------------------------------------
@@ -97,7 +109,16 @@ class _Session:
     """
 
     def __enter__(self):
+        _session_lock.acquire()   # the shared connection serves one block at a time
+        try:
+            return self._enter()
+        except BaseException:
+            _session_lock.release()
+            raise
+
+    def _enter(self):
         global _conn, _conn_url, _last_used
+        self.read_only = False
         url = _database_url()
         if _conn is not None and (_conn.closed or _conn.broken or url != _conn_url):
             _discard_connection()
@@ -110,27 +131,90 @@ class _Session:
         if _conn is None:
             _conn = _open_connection(url)
             _conn_url = url
+        if _inside_cached_read.get():
+            # A plain SELECT needs no BEGIN/COMMIT: autocommit saves two
+            # network round trips to Neon per read.
+            _conn.autocommit = True
+            self.read_only = True
         _last_used = time.monotonic()
         return _conn
 
     def __exit__(self, exc_type, exc, tb):
         global _last_used
         try:
-            if exc_type is None:
+            if self.read_only:
+                _conn.autocommit = False
+            elif exc_type is None:
                 _conn.commit()
             else:
                 _conn.rollback()
         except Exception:
             _discard_connection()
-        _last_used = time.monotonic()
+        finally:
+            _last_used = time.monotonic()
+            _session_lock.release()
         return False
+
+
+# ---------------------------------------------------------------------------
+# Short read cache (see the module docstring)
+# ---------------------------------------------------------------------------
+
+_cache = {}
+_cache_lock = threading.Lock()
+_cache_generation = 0
+_inside_cached_read = contextvars.ContextVar("_inside_cached_read", default=False)
+
+
+def _cache_seconds() -> float:
+    try:
+        return float(os.getenv("SSN_CACHE_SECONDS", "10"))
+    except ValueError:
+        return 10.0
+
+
+def clear_cache() -> None:
+    """Forget every cached read. Called automatically before any write."""
+    global _cache_generation
+    with _cache_lock:
+        _cache.clear()
+        _cache_generation += 1
+
+
+def _cached_read(function):
+    """Remember a read-only query's result for SSN_CACHE_SECONDS."""
+    @functools.wraps(function)
+    def wrapper(*args, **kwargs):
+        seconds = _cache_seconds()
+        if seconds <= 0:
+            return function(*args, **kwargs)
+        key = (function.__name__, args, tuple(sorted(kwargs.items())))
+        now = time.monotonic()
+        with _cache_lock:
+            hit = _cache.get(key)
+            generation = _cache_generation
+        if hit is not None and now - hit[0] < seconds:
+            return copy.deepcopy(hit[1])
+        token = _inside_cached_read.set(True)
+        try:
+            value = function(*args, **kwargs)
+        finally:
+            _inside_cached_read.reset(token)
+        with _cache_lock:
+            if generation == _cache_generation:   # no write happened meanwhile
+                _cache[key] = (now, value)
+        return copy.deepcopy(value)
+    return wrapper
 
 
 def _connect():
     """Return a context manager yielding a PostgreSQL connection (DATABASE_URL from .env).
 
     Use as ``with _connect() as conn:``; the block is one transaction.
+    Anything that is not a cached read may write, so it empties the cache.
     """
+    if not _inside_cached_read.get():
+        clear_cache()
     if os.getenv("DB_REUSE_CONNECTION", "1").strip().lower() in {"0", "false", "no", "off"}:
         return _open_connection(_database_url())   # psycopg connection: closes on exit
     return _Session()
@@ -209,6 +293,7 @@ def _format_ids(ids, limit: int = 10) -> str:
 # Whole-network load (small datasets / CLI helpers)
 # ---------------------------------------------------------------------------
 
+@_cached_read
 def load_network_from_database():
     """Return (users, friendships) as expected by the existing Graph builder."""
     with _connect() as conn:
@@ -227,13 +312,82 @@ def load_network_from_database():
 # Users CRUD
 # ---------------------------------------------------------------------------
 
+@_cached_read
 def get_user(user_id: int) -> Optional[dict]:
-    """Return one user as {id, name}, or None when the ID does not exist."""
+    """Return public profile fields, or None when the ID does not exist."""
     with _connect() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT id, name FROM public.users WHERE id = %s", (user_id,))
+            cur.execute("SELECT id, name, email, bio, photo IS NOT NULL FROM public.users WHERE id = %s", (user_id,))
             row = cur.fetchone()
-    return {"id": row[0], "name": row[1]} if row else None
+    return {"id": row[0], "name": row[1], "email": row[2], "bio": row[3], "has_photo": row[4]} if row else None
+
+
+class EmailTakenError(ValueError):
+    pass
+
+
+def create_account(name: str, email: str, password_hash: str) -> dict:
+    name = _clean_name(name)
+    email = email.strip().lower()
+    try:
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("INSERT INTO public.users (name, email, password_hash) VALUES (%s, %s, %s) RETURNING id, name, email", (name, email, password_hash))
+                row = cur.fetchone()
+    except Exception as exc:
+        if _sqlstate(exc) == "23505" and getattr(exc, "diag", None) and exc.diag.constraint_name == "users_email_lower_idx":
+            raise EmailTakenError("That email already has an account") from exc
+        raise
+    return {"id": row[0], "name": row[1], "email": row[2], "bio": None, "has_photo": False}
+
+
+def get_login_row(email: str) -> Optional[dict]:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id, name, email, bio, photo IS NOT NULL, password_hash FROM public.users WHERE lower(email) = lower(%s)", (email.strip(),))
+            row = cur.fetchone()
+    return {"id": row[0], "name": row[1], "email": row[2], "bio": row[3], "has_photo": row[4], "password_hash": row[5]} if row else None
+
+
+def update_profile(user_id: int, name: str, bio: Optional[str], email: Optional[str], bio_provided: bool = True) -> bool:
+    name = _clean_name(name)
+    if bio is not None:
+        bio = bio.strip() or None
+        if bio is not None and len(bio) > 300:
+            raise ValueError("Bio cannot be longer than 300 characters.")
+    if email is not None:
+        email = email.strip().lower()
+    try:
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("UPDATE public.users SET name = %s, bio = CASE WHEN %s THEN %s ELSE bio END, email = COALESCE(%s, email) WHERE id = %s", (name, bio_provided, bio, email, user_id))
+                return cur.rowcount > 0
+    except Exception as exc:
+        if _sqlstate(exc) == "23505" and getattr(exc, "diag", None) and exc.diag.constraint_name == "users_email_lower_idx":
+            raise EmailTakenError("That email already has an account") from exc
+        raise
+
+
+def set_photo(user_id: int, data: bytes, photo_type: str) -> bool:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE public.users SET photo = %s, photo_type = %s WHERE id = %s", (data, photo_type, user_id))
+            return cur.rowcount > 0
+
+
+def clear_photo(user_id: int) -> bool:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE public.users SET photo = NULL, photo_type = NULL WHERE id = %s", (user_id,))
+            return cur.rowcount > 0
+
+
+@_cached_read
+def get_photo(user_id: int):
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT photo, photo_type FROM public.users WHERE id = %s AND photo IS NOT NULL", (user_id,))
+            return cur.fetchone()
 
 
 def insert_user(user_id: int, name: str) -> dict:
@@ -356,6 +510,7 @@ def connection_status() -> dict:
     return {"version": version, "database": database, "schema": schema}
 
 
+@_cached_read
 def count_users() -> int:
     with _connect() as conn:
         with conn.cursor() as cur:
@@ -370,6 +525,7 @@ def count_friendships() -> int:
             return cur.fetchone()[0]
 
 
+@_cached_read
 def list_users(limit: int = 20, offset: int = 0) -> list[dict]:
     _check_paging(limit, offset)
     with _connect() as conn:
@@ -404,6 +560,7 @@ def search_users_by_prefix(prefix: str, limit: int = 20, offset: int = 0) -> lis
             return [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
 
 
+@_cached_read
 def list_friends(user_id: int, limit: int = 20, offset: int = 0) -> list[dict]:
     _check_paging(limit, offset)
     with _connect() as conn:
@@ -418,6 +575,7 @@ def list_friends(user_id: int, limit: int = 20, offset: int = 0) -> list[dict]:
             return [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
 
 
+@_cached_read
 def count_friends(user_id: int) -> int:
     # Two index-only counts; no double counting because user_id_1 < user_id_2.
     with _connect() as conn:
@@ -430,6 +588,7 @@ def count_friends(user_id: int) -> int:
             return cur.fetchone()[0]
 
 
+@_cached_read
 def are_friends(user_a: int, user_b: int) -> bool:
     if user_a == user_b:
         return False
@@ -467,6 +626,7 @@ def get_mutual_friends(user_a: int, user_b: int):
             return [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
 
 
+@_cached_read
 def list_dismissed(user_id: int) -> list[int]:
     """Return the dismissed user ids for this user, ordered by id."""
     with _connect() as conn:
@@ -476,6 +636,94 @@ def list_dismissed(user_id: int) -> list[int]:
                 (user_id,),
             )
             return [row[0] for row in cur.fetchall()]
+
+@_cached_read
+def users_with_photo() -> set[int]:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id FROM public.users WHERE photo IS NOT NULL")
+            return {row[0] for row in cur.fetchall()}
+
+@_cached_read
+def pending_request_targets(user_id: int) -> set[int]:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT to_id FROM public.friend_requests WHERE from_id=%s AND status='pending'", (user_id,))
+            return {row[0] for row in cur.fetchall()}
+
+def dismiss_user(user_id: int, dismissed_id: int) -> bool:
+    try:
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("INSERT INTO public.dismissed(user_id,dismissed_id) VALUES(%s,%s) ON CONFLICT DO NOTHING RETURNING user_id", (user_id,dismissed_id))
+                return cur.fetchone() is not None
+    except Exception as exc:
+        if _sqlstate(exc) in {"23503", "23514"}: return False
+        raise
+
+def undo_dismiss(user_id: int, dismissed_id: int) -> bool:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM public.dismissed WHERE user_id=%s AND dismissed_id=%s", (user_id,dismissed_id))
+            return cur.rowcount > 0
+
+def create_friend_request(from_id: int, to_id: int) -> int:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO public.friend_requests(from_id,to_id) VALUES(%s,%s) RETURNING id", (from_id,to_id))
+            rid=cur.fetchone()[0]
+            cur.execute("SELECT name FROM public.users WHERE id=%s", (from_id,)); name=cur.fetchone()[0]
+            cur.execute("INSERT INTO public.notifications(user_id,message,actor_id) VALUES(%s,%s,%s)", (to_id,f"{name} sent you a friend request.",from_id))
+            return rid
+
+@_cached_read
+def list_friend_requests(user_id: int) -> tuple[list, list]:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT fr.id,fr.from_id,u.name,fr.created_at FROM public.friend_requests fr JOIN public.users u ON u.id=fr.from_id WHERE fr.to_id=%s AND fr.status='pending' ORDER BY fr.created_at,fr.id", (user_id,))
+            received=cur.fetchall()
+            cur.execute("SELECT id,to_id,status,created_at FROM public.friend_requests WHERE from_id=%s AND status='pending' ORDER BY created_at,id", (user_id,))
+            sent=cur.fetchall()
+    return received,sent
+
+def answer_friend_request(request_id: int, status: str) -> dict | None:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT from_id,to_id,status FROM public.friend_requests WHERE id=%s FOR UPDATE", (request_id,)); row=cur.fetchone()
+            if not row: return None
+            if row[2] != 'pending': return {"status":row[2],"conflict":True}
+            sender,receiver,_=row
+            cur.execute("UPDATE public.friend_requests SET status=%s WHERE id=%s", (status,request_id))
+            if status=='accepted':
+                a,b=sorted((sender,receiver)); cur.execute("INSERT INTO public.friendships(user_id_1,user_id_2) VALUES(%s,%s) ON CONFLICT DO NOTHING", (a,b))
+                cur.execute("SELECT name FROM public.users WHERE id=%s", (receiver,)); name=cur.fetchone()[0]
+                cur.execute("INSERT INTO public.notifications(user_id,message,actor_id) VALUES(%s,%s,%s)", (sender,f"{name} accepted your friend request.",receiver))
+            return {"status":status,"sender":sender,"receiver":receiver}
+
+def insert_notifications(rows):
+    if not rows: return
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.executemany("INSERT INTO public.notifications(user_id,message,actor_id) VALUES(%s,%s,%s)", rows)
+
+@_cached_read
+def list_notifications(user_id):
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT n.id,n.message,n.read,n.created_at,n.actor_id,u.name,u.photo IS NOT NULL FROM public.notifications n LEFT JOIN public.users u ON u.id=n.actor_id WHERE n.user_id=%s ORDER BY n.created_at DESC,n.id DESC", (user_id,))
+            return cur.fetchall()
+
+def mark_notifications_read(user_id):
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute('UPDATE public.notifications SET "read"=TRUE WHERE user_id=%s AND "read"=FALSE', (user_id,))
+            return cur.rowcount
+
+def accept_pending_pair(user_a, user_b):
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE public.friend_requests SET status='accepted' WHERE status='pending' AND ((from_id=%s AND to_id=%s) OR (from_id=%s AND to_id=%s))", (user_a,user_b,user_b,user_a))
+            return cur.rowcount
 
 
 def average_friends() -> float:

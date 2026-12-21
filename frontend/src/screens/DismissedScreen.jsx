@@ -1,79 +1,43 @@
-import React, { useEffect, useState } from "react";
-import { dismissed } from "../api";
+import React, { useEffect, useState } from 'react';
+import { dismissed as loadDismissed, undoDismiss } from '../api.js';
+import { BackHeader, Message } from '../components/Layout.jsx';
+import PersonRow from '../components/PersonRow.jsx';
+import { mutualText } from '../lib/helpers.js';
 
-export default function DismissedScreen() {
-  const [userId, setUserId] = useState(1);
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+// Screen 13: people hidden from suggestions, with Undo.
+export default function DismissedScreen({ user }) {
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    loadDismissed(user.id).then(r => setItems(r.dismissed)).catch(err => setError(err.message));
+  }, [user.id]);
 
-  async function load() {
-    setLoading(true);
-    setError(null);
+  async function undo(person) {
+    setError('');
     try {
-      const result = await dismissed(userId);
-      setData(result);
-    } catch (e) {
-      setError("Could not load dismissed suggestions");
-      setData(null);
-    } finally {
-      setLoading(false);
+      await undoDismiss(user.id, person.id);
+      setItems(items.filter(item => item.id !== person.id));
+    } catch (err) {
+      setError(err.message);
     }
   }
 
-  useEffect(() => {
-    load();
-  }, []);
-
   return (
     <>
-      <div className="page-heading">
-        <span className="eyebrow">HIDDEN SUGGESTIONS</span>
-        <h1>Dismissed suggestions</h1>
-        <p>People you dismissed will not appear in your suggestions.</p>
-      </div>
-
-      <div className="form-stack" style={{ maxWidth: 400, marginBottom: 24 }}>
-        <label>
-          Your user id
-          <input
-            type="number"
-            value={userId}
-            onChange={(e) => setUserId(Number(e.target.value))}
-          />
-        </label>
-        <button className="button primary" onClick={load} disabled={loading}>
-          {loading ? "Loading…" : "Show dismissed"}
-        </button>
-      </div>
-
-      {error && <p className="muted">{error}</p>}
-
-      {data && (
-        <>
-          <div className="section-heading">
-            <div>
-              <span className="eyebrow">DISMISSED</span>
-              <h2>People you dismissed</h2>
-            </div>
-          </div>
-          {Array.isArray(data.dismissed) && data.dismissed.length > 0 ? (
-            <div className="discover-list">
-              {data.dismissed.map((p) => (
-                <article className="person-card" key={p.id}>
-                  <div className="person-summary">
-                    <span className="person-copy">
-                      <strong>{p.name}</strong>
-                    </span>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <p className="muted">No dismissed suggestions.</p>
-          )}
-        </>
+      <BackHeader title="Dismissed" back="15" />
+      <p className="ss-muted ss-lead">People you hid from suggestions</p>
+      <Message>{error}</Message>
+      {items === null && !error && <p className="ss-muted">Loading…</p>}
+      {items && items.length === 0 && <div className="ss-empty"><p>You have not dismissed anyone.</p></div>}
+      {items && items.length > 0 && (
+        <div className="ss-card ss-list">
+          {items.map(person => (
+            <PersonRow key={person.id} person={person} subtitle={mutualText(person.mutual)}
+              action={<button className="ss-pill ss-pill-ghost" onClick={() => undo(person)}>Undo</button>} />
+          ))}
+        </div>
       )}
+      <p className="ss-note">Undo puts a person back into your People You May Know list.</p>
     </>
   );
 }

@@ -1,83 +1,55 @@
-import React, { useEffect, useState } from "react";
-import { getCleaningReport } from "../api";
+import React, { useEffect, useState } from 'react';
+import { getCleaningReport } from '../api.js';
+import Icon from '../components/Icons.jsx';
+import { BackHeader, Message } from '../components/Layout.jsx';
+import { REPORT_LINES } from '../lib/helpers.js';
 
-function ReportSection({ title, report }) {
-  return (
-    <>
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">{title.toUpperCase()}</span>
-          <h2>{title}</h2>
-        </div>
-      </div>
-      <p className="muted">
-        Loaded {report.loaded} row{report.loaded === 1 ? "" : "s"}, skipped {report.skipped.length}.
-      </p>
-      {report.skipped.length > 0 ? (
-        <div className="discover-list">
-          {report.skipped.map((item, i) => (
-            <article className="person-card" key={`${item.row_id}-${i}`}>
-              <div className="person-summary">
-                <span className="person-copy">
-                  <strong>Row {item.row_id}</strong>
-                  <span>{item.reason}</span>
-                </span>
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <p className="muted">No rows skipped.</p>
-      )}
-    </>
-  );
-}
-
-export default function CleaningReportScreen() {
+// Screen 16: the dirty tables read live from the database and what the
+// loader's cleaning rules removed. There is no file upload.
+export default function CleaningReportScreen({ signedIn }) {
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState(null);
+  useEffect(() => { getCleaningReport().then(setData).catch(err => setError(err.message)); }, []);
 
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await getCleaningReport();
-      setData(result);
-    } catch (e) {
-      setError("Could not load cleaning report");
-      setData(null);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    load();
-  }, []);
-
+  const s = data?.summary;
   return (
     <>
-      <div className="page-heading">
-        <span className="eyebrow">DATA QUALITY</span>
-        <h1>Cleaning report</h1>
-        <p>Rows skipped from the dirty tables by the loader's cleaning rules.</p>
-      </div>
-
-      <button className="button primary" onClick={load} disabled={loading}>
-        {loading ? "Loading…" : "Reload report"}
-      </button>
-
-      {error && <p className="muted">{error}</p>}
-
+      <BackHeader title="Load data" back={signedIn ? '15' : '01'} />
+      <p className="ss-muted ss-lead">Our loader tested on a deliberately messy copy of the data in Neon.</p>
+      <Message>{error}</Message>
+      {!data && !error && <p className="ss-muted">Loading…</p>}
       {data && (
         <>
-          <div style={{ marginTop: 24 }}>
-            <ReportSection title="Users" report={data.users} />
+          {[['dirty_users', s.user_rows, s.users_loaded], ['dirty_friendships', s.friendship_rows, s.friendships_loaded]].map(([name, rows, loaded]) => (
+            <div className="ss-card ss-file" key={name}>
+              <span className="ss-row-icon"><Icon name="upload" size={20} /></span>
+              <span className="ss-row-label">{name}<small>{rows} rows read, {loaded} kept</small></span>
+              <span className="ss-pill ss-pill-static">Loaded</span>
+            </div>
+          ))}
+
+          <h2 className="ss-section-title">Cleaning report</h2>
+          <div className="ss-card ss-menu">
+            {REPORT_LINES.map(line => {
+              const skipped = data[line.table].skipped.filter(row => row.reason.toLowerCase().includes(line.match));
+              return (
+                <div key={line.key}>
+                  <button className="ss-menu-row" onClick={() => setOpen(open === line.key ? null : line.key)} aria-expanded={open === line.key}>
+                    <span className="ss-row-label">{line.label}</span>
+                    <span className="ss-removed">{s[line.key]} removed</span>
+                    <Icon name="chevron" size={18} />
+                  </button>
+                  {open === line.key && (
+                    <ul className="ss-skipped">
+                      {skipped.length === 0 ? <li>None</li> : skipped.map((row, i) => <li key={i}>Row {row.row_id}: {row.reason}</li>)}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
           </div>
-          <div style={{ marginTop: 24 }}>
-            <ReportSection title="Friendships" report={data.friendships} />
-          </div>
+          <a className="ss-button ss-button-primary ss-build" href="#04">Go to the app</a>
         </>
       )}
     </>

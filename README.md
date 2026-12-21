@@ -18,12 +18,65 @@ python -m pip install -r requirements.txt
 
 1. Copy `.env.example` to `.env` in the project root.
 2. Put your Neon connection URL in `.env` as `DATABASE_URL=...`.
-3. In the Neon SQL Editor, run `db/schema.sql` to create/upgrade the application tables and indexes (`users`, `friendships`, `friend_requests`, and `notifications`). It is safe to rerun.
-4. Run `db/seed.sql` if you want the five sample users, friendships, and example social-feature records. It is safe to rerun.
+3. In the Neon SQL Editor (or with `psql`), run these files in order: `db/schema.sql`, `db/dirty_schema.sql`, `db/seed.sql`, `db/dirty_seed.sql`. All are safe to rerun.
+4. The seed has eight demo users (`abel@example.com` ... `abraham@example.com`). Their shared demo password is given separately and is not stored in the repository.
+5. To reset the demo before a presentation, run `.venv\Scripts\python -m src.reset_demo` (or run `db/reset_demo.sql`, then `db/seed.sql`, in the Neon SQL editor).
 
 Never commit `.env`. Share the real connection URL with teammates privately; commit only `.env.example`.
 
-## Run the application
+## Run the app (API + screens)
+
+Both parts must run at the same time, each in its own terminal, from the project root.
+
+1. Backend API (needs `DATABASE_URL`):
+
+   ```powershell
+   .venv\Scripts\python -m uvicorn src.api:app --reload --port 8000
+   ```
+
+   Check it at http://localhost:8000/health. The interactive endpoint list is at http://localhost:8000/docs.
+
+2. React screens:
+
+   ```powershell
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+   Open http://localhost:5173. If every screen says "Failed to fetch", the API in step 1 is not running.
+
+### Speed on Neon
+
+Every database query travels to Neon and back, which can take a few hundred milliseconds. The API therefore keeps the results of read-only queries in memory for 10 seconds (`SSN_CACHE_SECONDS`, set it to `0` to turn this off). Any change made through the API (sign up, add friend, accept, dismiss, photo...) empties that memory at once, so the screens always show their own changes immediately. A change made outside the API, such as a reset in the Neon SQL editor, shows up within 10 seconds, or straight away if you restart the API.
+
+Neon puts the database to sleep after about 5 minutes without queries, and waking it takes 10 seconds or more. So while the API runs, it sends Neon one tiny query at start-up and then every 4 minutes (`SSN_KEEP_AWAKE_SECONDS`, `0` turns it off). Start the API a minute before presenting and the first click is already fast.
+
+## API endpoints
+
+| Method | Path | Screen | Notes |
+| --- | --- | --- | --- |
+| POST | `/auth/signup` | 02 | `{name, email, password}`; 409 if the email exists |
+| POST | `/auth/login` | 03 | `{email, password}`; 401 "Wrong email or password" |
+| GET / PUT | `/users/{id}` | 14 | profile `{name, bio, email}`; never returns the password hash |
+| PUT / GET / DELETE | `/users/{id}/photo` | 14 | JPEG or PNG data URL, at most 300 KB |
+| GET | `/users/{id}/suggestions` | 04, 05 | BFS depth 2, mutual counts, merge sort; dismissed people removed |
+| POST / DELETE | `/dismissed`, `/dismissed/{id}/{dismissed_id}` | 05, 13 | dismiss and undo |
+| GET | `/dismissed?user_id=` | 13 | with mutual counts |
+| GET | `/users/search?prefix=&user_id=` | 06 | answered from the Trie; relation and mutual per person |
+| GET | `/why-suggested?user_id=&candidate_id=` | 07, 08 | BFS path and shared friends |
+| GET | `/users/{id}/friends` | 04, 09 | with mutual counts |
+| POST / DELETE | `/users/{id}/friends/{friend_id}` | 09 | direct add and remove |
+| POST | `/friend-requests` | 04, 05, 06, 07 | sends a request and a notification |
+| GET | `/users/{id}/friend-requests` | 10 | received and sent, in queue order |
+| PUT | `/friend-requests/{request_id}` | 10 | `{status: accepted or declined}` |
+| GET | `/users/{id}/notifications` | 11 | newest first, with unread count |
+| PUT | `/users/{id}/notifications/read-all` | 11 | |
+| GET | `/users/{id}/network` | 12 | nodes, edges, friends and candidates from the Graph |
+| GET | `/cleaning-report` | 16 | dirty tables, skipped rows and summary counts |
+| GET | `/benchmark?sizes=100,1000,5000,10000` | 17 | times each algorithm on random networks of those sizes (no database) |
+
+## Run the terminal menu
 
 Run from the folder containing `src`, `db`, and `data`:
 
@@ -44,6 +97,37 @@ python -m unittest discover -s tests -t .
 ```
 
 The unit tests use CSV fixtures and mocked database connections, so they do not require a Neon connection. Any live database integration tests should use a separate test database/branch, never production data.
+
+Frontend tests (screen list, routes, helpers, and that every screen uses the live API):
+
+```powershell
+cd frontend
+npm test
+```
+
+### End-to-end test (the whole demo in a real browser)
+
+`frontend/e2e/demo.e2e.mjs` runs the demo from the build plan against the real API, the real database and the real screens: cleaning report, sign up, log in, edit profile and photo, suggestions, dismiss and undo, why suggested, search, my network, my friends, friend requests, notifications and the bottom bar. It changes the data, so reset the database before every run.
+
+One-time setup, in `frontend/`:
+
+```powershell
+npm install --no-save playwright
+npx playwright install chromium
+```
+
+Each run:
+
+1. Reset the data: `.venv\Scripts\python -m src.reset_demo` from the repo root (or run `db/reset_demo.sql`, then `db/seed.sql`, in the Neon SQL editor). The API keeps reads in memory for up to 10 seconds, so the test waits up to 20 seconds for the reset to show.
+2. Start the API (port 8000) and `npm run dev` (port 5173) as in "Run the app".
+3. In `frontend/`, set the demo users' password for this terminal only and run the test:
+
+```powershell
+$env:DEMO_PASSWORD = "<demo password>"
+npm run e2e
+```
+
+The password is never written into the repo. Run it on a test copy of the data, never on real users.
 
 ## Architecture
 
