@@ -1,88 +1,56 @@
 # Smart Social Network: Friend Recommendation System
 
-DSA course project. The program loads users and friendships from CSV files, cleans the data, builds an undirected graph, and recommends "people you may know" for a user, ranked by number of mutual friends. It also offers case-insensitive name search by prefix.
+A Python data-structures project with a Neon PostgreSQL persistence layer and two interfaces: a REST API and an interactive terminal menu. The original CSV demonstration remains available for testing and coursework.
 
-Only the Python standard library is used. The core data structures are written by hand: no `collections.deque`, no `sorted()` or `list.sort()` in the ranking code.
+## Requirements
 
-## How it works
+- Python 3.10 or newer
+- Packages in `requirements.txt`
+- A Neon PostgreSQL database for persistent application data
 
-1. **Load + clean** (`loader.py`): read the CSVs and drop bad rows (blank names, duplicates, self-links, unknown IDs).
-2. **Graph** (`graph.py`): adjacency list, `dict[int, set[int]]`.
-3. **BFS to depth 2** (`bfs.py` + `queue.py`): find direct friends and friends of friends.
-4. **Mutual friends** (`mutual.py`): for each candidate, list the friends they share with the user.
-5. **Rank** (`merge_sort.py`): sort by mutual count, highest first, ties broken by name A to Z. Take the top N.
-6. **Search** (`trie.py`): prefix search over names.
+Install dependencies from the project root:
 
-## Running
-
-From the project root:
-
-```bash
-python -m src.main            # clean data
-python -m src.main --dirty    # dirty data (should give the same recommendations)
-python -m unittest discover -s tests -t .   # run all tests
+```powershell
+python -m pip install -r requirements.txt
 ```
 
-Expected output on clean data, once everything is implemented:
+## Configure Neon
 
-```
-Recommendations for Abel Tadesse (id 1):
-    1. Selam Bekele (id 4) - 2 mutual: Ruth Kebede, Liya Daniel
-    2. Dawit Alemu (id 5) - 1 mutual: Ruth Kebede
+1. Copy `.env.example` to `.env` in the project root.
+2. Put your Neon connection URL in `.env` as `DATABASE_URL=...`.
+3. In the Neon SQL Editor, run `db/schema.sql` to create/upgrade the application tables and indexes (`users`, `friendships`, `friend_requests`, and `notifications`). It is safe to rerun.
+4. Run `db/seed.sql` if you want the five sample users, friendships, and example social-feature records. It is safe to rerun.
 
-Search "Ab":
-    Abel Tadesse (id 1)
-```
+Never commit `.env`. Share the real connection URL with teammates privately; commit only `.env.example`.
 
-## Project layout
+## Run the application
 
-```
-src/
-  graph.py        Graph class
-  loader.py       CSV loading + cleaning
-  queue.py        custom FIFO Queue
-  bfs.py          bfs_depth2
-  mutual.py       count_mutuals
-  merge_sort.py   merge_sort, top_n
-  trie.py         Trie
-  main.py         entry point
-tests/            one test file per src file
-data/             clean and dirty CSV data
+Run from the folder containing `src`, `db`, and `data`:
+
+```powershell
+python -m src.main
 ```
 
-## Owners
+The launcher offers:
 
-| File / area | Owner |
-|---|---|
-| `src/graph.py` | Kidus |
-| `src/loader.py` | Rebira |
-| `src/queue.py`, `src/bfs.py` | Milki |
-| `src/mutual.py` | Mariamawit |
-| `src/merge_sort.py` | Melat |
-| `src/trie.py` | Sabah |
-| Integration tests (`tests/test_main.py`) | Sara |
-| Merging PRs, `PROGRESS.md` report | Wabi |
+1. **REST API:** Provides endpoints for listing users, retrieving user profiles, listing friends, and searching users by name prefix.
+2. **Terminal database menu (Neon):** Provides interactive database operations.
+3. **CSV demonstrations:** Runs the clean and dirty CSV examples.
 
-Each owner also owns the matching `tests/test_<file>.py`. `src/main.py` is already written and only changes if the team agrees.
+## Tests
 
-**Deadlines (LT):** Kidus's PR by 11:30 (everyone else depends on the Graph). Rebira, Milki, Mariamawit, Melat and Sabah open their PRs between 11:30 and 1:30. Sara opens hers after 1:30, once the others are merged.
+```powershell
+python -m unittest discover -s tests -t .
+```
 
-## Complexity
+The unit tests use CSV fixtures and mocked database connections, so they do not require a Neon connection. Any live database integration tests should use a separate test database/branch, never production data.
 
-V = number of users, E = number of friendships, d = degree of a user, C = number of candidates, n = items to sort, L = length of a name, P = length of a prefix, K = size of the matching subtree.
+## Architecture
 
-| Operation | Time | Space |
-|---|---|---|
-| `Graph.add_user` / `add_friendship` | O(1) avg | O(V + E) total |
-| `Graph.are_friends` / `name_of` | O(1) avg | - |
-| `Graph.friends_of` | O(d) (copy) | O(d) |
-| `load_users` / `load_friendships` | O(rows) | O(rows) |
-| `Queue.enqueue` / `dequeue` / `size` | O(1) | O(items) |
-| `bfs_depth2` | O(V + E) worst case | O(V) |
-| `count_mutuals` | O(C · d) | O(C · d) |
-| `merge_sort` | O(n log n) | O(n) |
-| `top_n` | O(n) | O(n) |
-| `Trie.insert` | O(L) | O(L) per name |
-| `Trie.starts_with` | O(P + K) | O(K) |
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for team rules and [PROGRESS.md](PROGRESS.md) for status.
+- `src/database.py`: Neon/PostgreSQL persistence and SQL operations.
+- `src/main.py`: shared graph/recommendation helpers, launcher, and terminal database menu.
+- `src/api.py`: FastAPI endpoints; uses Neon when launched from the main application, while its CSV helper mode remains available for tests.
+- `src/graph.py`, `src/bfs.py`, `src/queue.py`, `src/mutual.py`, `src/merge_sort.py`, `src/trie.py`: existing hand-built DSA components.
+- `src/loader.py` and `data/`: original CSV loading and cleaning workflow.
+- `db/schema.sql`, `db/seed.sql`, `db/queries.sql`: database schema, optional sample records, and reference queries.
+- `db/dirty_schema.sql`, `db/dirty_seed.sql`: separate permissive staging tables and intentionally messy sample rows for cleaning demonstrations; run schema before seed.
