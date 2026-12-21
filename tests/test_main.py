@@ -2,6 +2,7 @@
 
 import io
 import unittest
+from unittest.mock import patch
 from contextlib import redirect_stdout
 
 from src import main
