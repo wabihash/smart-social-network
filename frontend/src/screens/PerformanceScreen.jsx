@@ -49,7 +49,7 @@ export default function PerformanceScreen() {
   return (
     <>
       <BackHeader title="Performance" back="15" />
-      <p className="ss-muted ss-lead">Each algorithm timed on random networks of different sizes, about 5 friends per user. Median of 3 runs.</p>
+      <p className="ss-muted ss-lead">Each algorithm timed on random networks of different sizes, about 10 friends per user. Median of 3 runs.</p>
       <button className="ss-button ss-button-primary" onClick={run} disabled={busy}>{busy ? 'Running…' : data ? 'Run again' : 'Run benchmark'}</button>
       <Message>{error}</Message>
       {data && (
@@ -71,7 +71,7 @@ export default function PerformanceScreen() {
               <p className="ss-note">Times in milliseconds.</p>
             </div>
           ) : data.operations.map(op => <OperationCard key={op.name} op={op} sizes={data.sizes} />)}
-          <p className="ss-note">Building the graph and the trie touch every user, so they grow with the network. BFS, mutual friends and the full recommendation only visit one user's friends and friends of friends (about 5 friends each here), so they stay small at every size.</p>
+          <p className="ss-note">Building the graph and the trie touch every user, so they grow with the network. BFS, mutual friends and the full recommendation only visit one user's friends and friends of friends (about 10 friends each here), so they stay small at every size.</p>
           <p className="ss-note">These are the algorithms alone, in memory. A click in the app also waits for the database in Neon, which takes far longer than the algorithms themselves.</p>
         </>
       )}
