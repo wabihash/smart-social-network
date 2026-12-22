@@ -96,7 +96,7 @@ The app is a React front end (`frontend/`) talking to a FastAPI back end (`src/a
 
 ## Experimental evaluation
 
-`python -m benchmarks.bench_all`, or screen 17 in the app. Random networks with about 5 friendships per user, median of 3 runs:
+`python -m benchmarks.bench_all`, or screen 17 in the app. Random networks with 5 random friendships per user, so about 10 friends each (every friendship counts for both people), median of 3 runs:
 
 | Operation | 100 users | 1,000 | 5,000 | 10,000 |
 |---|---|---|---|---|
@@ -113,7 +113,7 @@ The app is a React front end (`frontend/`) talking to a FastAPI back end (`src/a
 ## Comparison and interpretation
 
 - Building the graph and the trie touch every user and friendship, so they grow with the network, as O(V + E) and O(L) predict.
-- BFS, mutual counting and the full recommendation only visit one user's friends and friends of friends. With about 5 friends per user that neighbourhood stays the same size, so the time stays under 1 ms at every network size.
+- BFS, mutual counting and the full recommendation only visit one user's friends and friends of friends. With about 10 friends per user that neighbourhood stays the same size, so the time stays under 1 ms at every network size.
 - Trie search grew about 100× for 100× more users, although its worst case is O(P + K + R²). The benchmark names come out of the trie already in order, which is the best case of the insertion sort, O(R).
 
 ## Limitations and improvements

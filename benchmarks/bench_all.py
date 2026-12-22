@@ -24,7 +24,11 @@ RUNS = 3
 
 
 def make_network(n, seed=SEED):
-    """Return (users, friendships) for n users with about FRIENDSHIPS_PER_USER links each."""
+    """Return (users, friendships) for n users.
+
+    It adds n * FRIENDSHIPS_PER_USER random friendships. Each one counts for
+    both people, so the average user ends up with about 10 friends.
+    """
     rng = random.Random(seed)
     users = {i: f"User {i:05d}" for i in range(1, n + 1)}
     friendships = []
