@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { readdir } from 'node:fs/promises';
-import { REPORT_LINES, SCREENS, activeTab, avatarColors, firstName, initials, isToday, loadSavedUser, mutualText, networkLayout, parseRoute, saveUser, timeLabel } from '../src/lib/helpers.js';
+import { REPORT_LINES, SCREENS, activeTab, avatarColors, bfsLayers, firstName, initials, isToday, loadSavedUser, mutualText, networkLayout, parseRoute, saveUser, timeLabel } from '../src/lib/helpers.js';
 
 test('the app lists every screen from 01 to 17', () => {
   assert.deepEqual(SCREENS.map(screen => screen.id), ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17']);
@@ -148,4 +148,9 @@ test('the menu on the left lists every screen', async () => {
   assert.match(layout, /className="ss-sidebar"/);
   assert.doesNotMatch(layout, /ss-bottom-bar/);
   assert.match(layout, /Log out/);
+});
+
+test('the Welcome drawing reaches people layer by layer', () => {
+  const friendships = [['LD', 'SB'], ['YOU', 'RK'], ['LD', 'YOU'], ['RK', 'LD'], ['RK', 'SB'], ['SB', 'XY'], ['P', 'Q']];
+  assert.deepEqual(bfsLayers('YOU', friendships), { YOU: 0, RK: 1, LD: 1, SB: 2, XY: 3 });
 });

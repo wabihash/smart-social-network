@@ -327,17 +327,50 @@ body { background: var(--ss-page); color: var(--ss-ink); }
 .ss-home-banner .ss-badge { border-color: var(--ss-green-deep); }
 
 /* 01 Welcome: the network tells the story (you, friends, a suggestion) */
-.ss-welcome-art { overflow: visible; }
+.ss-welcome-art { overflow: visible; max-height: calc(100vh - 96px); }
 .ss-welcome-art .ring { fill: none; stroke: #ffffff14; stroke-width: 1.5; }
 .ss-welcome-art .link { stroke: #ffffff59; stroke-width: 2; }
 .ss-welcome-art .hint { stroke: #f2c46d; stroke-width: 2.5; stroke-dasharray: 7 6; }
-.ss-welcome-art .hint.soft { opacity: .7; }
 .ss-welcome-art .node { stroke: #fff; stroke-width: 3; }
-.ss-welcome-art .you { fill: #fff; stroke: none; }
 .ss-welcome-art .glow { stroke: none; fill: url(#ss-glow); transform-origin: 180px 160px; animation: ss-pulse 3.2s ease-in-out infinite; }
 .ss-welcome-art .sugg { fill: var(--ss-green-deep); stroke: #f2c46d; stroke-width: 3; stroke-dasharray: 6 4; }
 .ss-welcome-art text { font: 800 15px Manrope, 'DM Sans', sans-serif; text-anchor: middle; dominant-baseline: central; }
 .ss-welcome-art .tag { fill: #f2c46d; stroke: none; }
 .ss-welcome-art .tag-text { fill: #4a3606; font-size: 14px; }
 @keyframes ss-pulse { 0%, 100% { transform: scale(.85); opacity: .7; } 50% { transform: scale(1.15); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .ss-welcome-art .glow { animation: none; } }
+.ss-welcome-art .path { stroke: #ffffff1a; stroke-width: 2; }
+.ss-welcome-art .base { fill: #0f5648; stroke: none; }
+.ss-welcome-art .wave { fill: none; stroke: #f2c46d; stroke-width: 3; opacity: 0; transform-origin: 180px 160px; }
+.ss-welcome-art .caption { font-size: 17px; }
+.ss-welcome-art .caption:not(.caption-3) { opacity: 0; }
+
+/* The BFS plays in an 8.5 s loop: layer 1 starts at 15%, layer 2 at 39%, the
+   suggestion at 55%, and everything fades at 94%. All pieces share the same
+   length so they stay in step. The styles above are the finished drawing, which
+   is what people who turned animations off see. */
+.ss-welcome-art :is(.wave, .link, .person, .tag-group, .caption) { animation: 8.5s ease-out infinite; }
+.ss-welcome-art .wave.layer-1 { animation-name: ss-bfs-wave-1; }
+.ss-welcome-art .wave.layer-2 { animation-name: ss-bfs-wave-2; }
+.ss-welcome-art .link.layer-1 { animation-name: ss-bfs-link-1; }
+.ss-welcome-art .link.layer-2 { animation-name: ss-bfs-link-2; }
+.ss-welcome-art .person.layer-0 { animation-name: ss-bfs-person-0; }
+.ss-welcome-art .person.layer-1 { animation-name: ss-bfs-person-1; }
+.ss-welcome-art .person.layer-2 { animation-name: ss-bfs-person-2; }
+.ss-welcome-art .tag-group { animation-name: ss-bfs-tag; }
+.ss-welcome-art .caption-0 { animation-name: ss-bfs-caption-0; }
+.ss-welcome-art .caption-1 { animation-name: ss-bfs-caption-1; }
+.ss-welcome-art .caption-2 { animation-name: ss-bfs-caption-2; }
+.ss-welcome-art .caption-3 { animation-name: ss-bfs-caption-3; }
+@keyframes ss-bfs-wave-1 { 0%, 15% { transform: scale(.24); opacity: 0; } 15.1% { transform: scale(.24); opacity: .8; } 30%, 100% { transform: scale(1); opacity: 0; } }
+@keyframes ss-bfs-wave-2 { 0%, 39% { transform: scale(.65); opacity: 0; } 39.1% { transform: scale(.65); opacity: .8; } 54%, 100% { transform: scale(1); opacity: 0; } }
+@keyframes ss-bfs-link-1 { 0%, 15% { transform: scale(0); opacity: 1; } 27%, 94% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+@keyframes ss-bfs-link-2 { 0%, 39% { transform: scale(0); opacity: 1; } 51%, 94% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+@keyframes ss-bfs-person-0 { 0%, 3% { transform: scale(.8); opacity: .18; } 6% { transform: scale(1.12); opacity: 1; } 9%, 94% { transform: scale(1); opacity: 1; } 100% { transform: scale(.8); opacity: .18; } }
+@keyframes ss-bfs-person-1 { 0%, 25% { transform: scale(.8); opacity: .18; } 28% { transform: scale(1.12); opacity: 1; } 31%, 94% { transform: scale(1); opacity: 1; } 100% { transform: scale(.8); opacity: .18; } }
+@keyframes ss-bfs-person-2 { 0%, 49% { transform: scale(.8); opacity: .18; } 52% { transform: scale(1.12); opacity: 1; } 55%, 94% { transform: scale(1); opacity: 1; } 100% { transform: scale(.8); opacity: .18; } }
+@keyframes ss-bfs-tag { 0%, 55% { opacity: 0; } 60%, 94% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ss-bfs-caption-0 { 0%, 15% { opacity: 1; } 15.1%, 100% { opacity: 0; } }
+@keyframes ss-bfs-caption-1 { 0%, 15% { opacity: 0; } 15.1%, 39% { opacity: 1; } 39.1%, 100% { opacity: 0; } }
+@keyframes ss-bfs-caption-2 { 0%, 39% { opacity: 0; } 39.1%, 60% { opacity: 1; } 60.1%, 100% { opacity: 0; } }
+@keyframes ss-bfs-caption-3 { 0%, 60% { opacity: 0; } 60.1%, 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ss-welcome-art * { animation: none !important; } }
