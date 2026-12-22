@@ -1,46 +1,73 @@
 import React, { useState } from 'react';
 import { login, signup } from '../api.js';
 import { BackHeader, Message, Shell, go } from '../components/Layout.jsx';
+import { bfsLayers } from '../lib/helpers.js';
 
-// Screen 01: the dark green welcome screen with the small network drawing.
+// Screen 01: the dark green welcome screen. The drawing plays breadth-first
+// search in a loop: it starts at you, reaches your friends, then their friends.
+// Selam, a friend of two of your friends, ends up as the suggestion.
+const CENTER = [180, 160];
+const RINGS = [150, 230]; // everyone in layer 1 or 2 sits on that layer's ring
+const PEOPLE = [
+  { id: 'You', at: CENTER, fill: '#fff', ink: '#0d4a3e', r: 36 },
+  { id: 'Ruth', at: [74, 54], fill: '#e1e2f6', ink: '#3b4a9a', r: 31 },
+  { id: 'Liya', at: [295, 63], fill: '#f6dbe1', ink: '#8a2f45', r: 31 },
+  { id: 'Abenet', at: [58, 247], fill: '#bfe3d4', ink: '#0d4a3e', r: 31 },
+  { id: 'Dawit', at: [200, -69], fill: '#bfe3d4', ink: '#0d4a3e', r: 29 },
+  { id: 'Abigail', at: [160, 389], fill: '#bfe3d4', ink: '#0d4a3e', r: 29 },
+  { id: 'Selam', at: [395, 239], ink: '#f2c46d', r: 31, suggested: true },
+];
+const FRIENDSHIPS = [['You', 'Ruth'], ['You', 'Liya'], ['You', 'Abenet'], ['Ruth', 'Dawit'], ['Abenet', 'Abigail'], ['Liya', 'Selam'], ['Ruth', 'Selam']];
+const LAYER = bfsLayers('You', FRIENDSHIPS);
+const PLACE = Object.fromEntries(PEOPLE.map(person => [person.id, person.at]));
+const CAPTIONS = ['Layer 0: start at you', 'Layer 1: your friends', 'Layer 2: friends of friends', 'Selam is suggested: 2 mutual friends'];
+
+function WelcomeArt() {
+  // The layer-0, layer-1 and layer-2 classes decide when each piece appears (app.css).
+  const [cx, cy] = CENTER;
+  return (
+    <svg className="ss-welcome-art" viewBox="-30 -105 510 580" aria-hidden="true">
+      <defs>
+        <radialGradient id="ss-glow"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
+      </defs>
+      {RINGS.map(r => <circle key={r} className="ring" cx={cx} cy={cy} r={r} />)}
+      {RINGS.map((r, i) => <circle key={r} className={`wave layer-${i + 1}`} cx={cx} cy={cy} r={r} />)}
+      {FRIENDSHIPS.map(([from, to]) => {
+        // Pairs are listed closest to you first, so each line grows outward.
+        const [x1, y1] = PLACE[from];
+        const [x2, y2] = PLACE[to];
+        const line = { x1, y1, x2, y2 };
+        return (
+          <g key={from + to}>
+            <line className="path" {...line} />
+            <line className={`link layer-${LAYER[to]}${to === 'Selam' ? ' hint' : ''}`} {...line} style={{ transformOrigin: `${x1}px ${y1}px` }} />
+          </g>
+        );
+      })}
+      <circle className="glow" cx={cx} cy={cy} r="70" />
+      {PEOPLE.map(({ id, at: [x, y], fill, ink, r, suggested }) => (
+        <g key={id}>
+          <circle className="base" cx={x} cy={y} r={r * 0.8} />
+          <g className={`person layer-${LAYER[id]}`} style={{ transformOrigin: `${x}px ${y}px` }}>
+            <circle className={suggested ? 'sugg' : 'node'} cx={x} cy={y} r={r} style={{ fill }} />
+            <text x={x} y={y} fill={ink} style={{ fontSize: id === 'You' ? 18 : 13 }}>{id}</text>
+          </g>
+        </g>
+      ))}
+      <g className="tag-group">
+        <rect className="tag" x="320" y="284" width="150" height="32" rx="16" />
+        <text className="tag-text" x="395" y="300">2 mutual friends</text>
+      </g>
+      {CAPTIONS.map((caption, i) => <text key={caption} className={`caption caption-${i}`} x={cx} y="452" fill="#fff">{caption}</text>)}
+    </svg>
+  );
+}
+
 export function WelcomeScreen() {
-  // You in the middle, your friends around you, and Selam, a friend of two
-  // friends, shown as a suggestion with "2 mutual friends".
-  const you = [180, 160];
-  const friends = [
-    { at: [60, 40], text: 'RK', fill: '#e1e2f6', ink: '#3b4a9a', r: 26 },
-    { at: [310, 50], text: 'LD', fill: '#f6dbe1', ink: '#8a2f45', r: 26 },
-    { at: [40, 260], text: 'AK', fill: '#bfe3d4', ink: '#0d4a3e', r: 22 },
-    { at: [200, -40], text: 'DA', fill: '#bfe3d4', ink: '#0d4a3e', r: 20 },
-    { at: [160, 360], text: 'AM', fill: '#bfe3d4', ink: '#0d4a3e', r: 18 },
-  ];
-  const lines = [[you, friends[0].at], [you, friends[1].at], [you, friends[2].at], [friends[0].at, friends[3].at], [friends[1].at, friends[3].at], [friends[2].at, friends[4].at]];
-  const suggestion = [380, 240];
   return (
     <Shell dark>
       <div className="ss-welcome">
-        <svg className="ss-welcome-art" viewBox="-30 -90 480 500" aria-hidden="true">
-          <defs>
-            <radialGradient id="ss-glow"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
-          </defs>
-          {[150, 230].map(r => <circle key={r} className="ring" cx={you[0]} cy={you[1]} r={r} />)}
-          {lines.map(([a, b], i) => <line key={i} className="link" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />)}
-          <line className="hint" x1={friends[1].at[0]} y1={friends[1].at[1]} x2={suggestion[0]} y2={suggestion[1]} />
-          <line className="hint soft" x1={friends[0].at[0]} y1={friends[0].at[1]} x2={suggestion[0]} y2={suggestion[1]} />
-          <circle className="glow" cx={you[0]} cy={you[1]} r="70" />
-          <circle className="you" cx={you[0]} cy={you[1]} r="34" />
-          <text x={you[0]} y={you[1]} fill="#0d4a3e" style={{ fontSize: 17 }}>YOU</text>
-          {friends.map(f => (
-            <g key={f.text}>
-              <circle className="node" cx={f.at[0]} cy={f.at[1]} r={f.r} style={{ fill: f.fill }} />
-              <text x={f.at[0]} y={f.at[1]} fill={f.ink} style={{ fontSize: f.r > 24 ? 15 : 12 }}>{f.text}</text>
-            </g>
-          ))}
-          <circle className="sugg" cx={suggestion[0]} cy={suggestion[1]} r="28" />
-          <text x={suggestion[0]} y={suggestion[1]} fill="#f2c46d">SB</text>
-          <rect className="tag" x={suggestion[0] - 75} y={suggestion[1] + 42} width="150" height="32" rx="16" />
-          <text className="tag-text" x={suggestion[0]} y={suggestion[1] + 58}>2 mutual friends</text>
-        </svg>
+        <WelcomeArt />
         <div className="ss-welcome-copy">
           <h1>Smart Social Network</h1>
           <p>Find people you may know through the friends you already share.</p>

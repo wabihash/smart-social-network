@@ -174,3 +174,20 @@ export function formatMs(ms) {
   if (ms >= 1) return `${ms.toFixed(2)} ms`;
   return `${ms.toFixed(3)} ms`;
 }
+
+// Breadth-first search over a small list of friendships. Returns how many
+// steps each person is from the start: { YOU: 0, friend: 1, theirFriend: 2 }.
+export function bfsLayers(start, friendships) {
+  const layers = { [start]: 0 };
+  const queue = [start];
+  for (const person of queue) {
+    for (const [a, b] of friendships) {
+      const next = a === person ? b : b === person ? a : null;
+      if (next !== null && !(next in layers)) {
+        layers[next] = layers[person] + 1;
+        queue.push(next);
+      }
+    }
+  }
+  return layers;
+}
