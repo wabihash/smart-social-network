@@ -69,16 +69,18 @@ def bench_size(n):
 
 
 # Expected growth of each timed step, for the Performance screen and the
-# report. V = users, E = friendships, d = friends of the user, k = people two
-# steps away, L = total letters in all names, p = prefix length, m = matches.
+# report. V = users, E = friendships, d = friends of the user, C =
+# people two steps away, L = total letters in all names, P = prefix length,
+# K = trie nodes visited below the prefix, R = matching names. The d² and R²
+# are the worst case of sorting the shared friends and the matching names.
 COMPLEXITY = {
     "build graph": "O(V + E)",
     "build trie": "O(L)",
     "bfs depth 2": "O(d + sum of friends' degrees)",
-    "count mutuals": "O(k * d)",
-    "merge sort candidates": "O(k log k)",
-    "trie prefix 'User'": "O(p + m)",
-    "recommend (full)": "O(d + sum of degrees + k log k)",
+    "count mutuals": "O(C · d²)",
+    "merge sort candidates": "O(C log C)",
+    "trie prefix 'User'": "O(P + K + R²)",
+    "recommend (full)": "O(d + sum of degrees + C · d² + C log C)",
 }
 
 
