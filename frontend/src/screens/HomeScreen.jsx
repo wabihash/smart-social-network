@@ -14,7 +14,7 @@ export default function HomeScreen({ user, photoVersion }) {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([loadFriends(user.id), loadSuggestions(user.id, 3)])
+    Promise.all([loadFriends(user.id), loadSuggestions(user.id, 20)])
       .then(([f, s]) => { setFriendList(f.items); setPeople(s.items); })
       .catch(err => setError(err.message));
     loadNotifications(user.id).then(n => setUnread(n.unread)).catch(() => {});
@@ -25,16 +25,29 @@ export default function HomeScreen({ user, photoVersion }) {
 
   return (
     <div className="ss-home">
-      <header className="ss-home-header">
-        <div>
-          <small className="ss-muted">Welcome back, {firstName(user.name)}</small>
-          <h1>Your network</h1>
+      <header className="ss-home-header ss-home-banner">
+        <svg className="ss-banner-art" viewBox="0 0 360 200" aria-hidden="true">
+          <line x1="120" y1="60" x2="220" y2="110" /><line x1="220" y1="110" x2="320" y2="50" />
+          <line x1="220" y1="110" x2="280" y2="170" /><line x1="120" y1="60" x2="60" y2="150" />
+          <circle cx="120" cy="60" r="9" /><circle cx="320" cy="50" r="9" /><circle cx="280" cy="170" r="9" />
+          <circle cx="60" cy="150" r="9" /><circle cx="220" cy="110" r="15" className="me" />
+        </svg>
+        <div className="ss-banner-text">
+          <small>Welcome back,</small>
+          <h1>{firstName(user.name)}</h1>
+          <div className="ss-banner-stats">
+            <a href="#09"><strong>{friendList ? friendList.length : '–'}</strong><span>{friendList && friendList.length === 1 ? 'friend' : 'friends'}</span></a>
+            <a href="#05"><strong>{people ? (people.length >= 20 ? '20+' : people.length) : '–'}</strong><span>people you may know</span></a>
+            <a href="#11" className={unread > 0 ? 'ss-stat-new' : ''}><strong>{unread}</strong><span>new {unread === 1 ? 'notification' : 'notifications'}</span></a>
+          </div>
         </div>
-        <a className={`ss-icon-button ss-bell ${unread > 0 ? 'ss-bell-new' : ''}`} href="#11"
-          aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}>
-          <Icon name="bell" />{unread > 0 && <span className="ss-badge">{unread > 9 ? '9+' : unread}</span>}
-        </a>
-        <a href="#15" aria-label="Profile and settings"><Avatar person={user} me size={44} version={photoVersion} /></a>
+        <div className="ss-banner-actions">
+          <a className={`ss-icon-button ss-bell ${unread > 0 ? 'ss-bell-new' : ''}`} href="#11"
+            aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}>
+            <Icon name="bell" />{unread > 0 && <span className="ss-badge">{unread > 9 ? '9+' : unread}</span>}
+          </a>
+          <a href="#15" aria-label="Profile and settings"><Avatar person={user} me size={44} version={photoVersion} /></a>
+        </div>
       </header>
 
       <a className="ss-search-link" href="#06"><Icon name="search" size={20} /> Search people by name</a>
@@ -66,7 +79,7 @@ export default function HomeScreen({ user, photoVersion }) {
         <>
           <div className="ss-section-head"><h2>People you may know</h2><a href="#05">See all</a></div>
           <div className="ss-card ss-list">
-            {people.map(person => (
+            {people.slice(0, 3).map(person => (
               <PersonRow key={person.id} person={person} href={`#07/${person.id}`} subtitle={mutualText(person.mutual)}
                 action={<AddButton userId={user.id} personId={person.id} requested={person.requested} />} />
             ))}
