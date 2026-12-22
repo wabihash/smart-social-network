@@ -285,3 +285,23 @@ body { background: var(--ss-page); color: var(--ss-ink); }
    screen whose data is already in memory never flashes it. */
 .ss-loading { animation: ss-appear 0s linear .4s both; }
 @keyframes ss-appear { from { visibility: hidden; } to { visibility: visible; } }
+
+/* Hover and press feedback for every button and link, in the app's greens.
+   Disabled and status-only pills (Pending, Friend) never react. */
+.ss-button, .ss-pill, .ss-icon-button, .ss-x, .ss-search-link, .ss-person-main, .ss-top-person,
+.ss-link-button, .ss-green, .ss-more, .ss-switch a, .ss-side-item, .ss-menu-row {
+  cursor: pointer; transition: background-color .15s, color .15s, box-shadow .15s, transform .15s, opacity .15s;
+}
+.ss-pill:active:not(:disabled), .ss-icon-button:active { transform: scale(.96); }
+.ss-button-white:hover { background: var(--ss-pale); }
+.ss-pill-solid:hover:not(:disabled) { background: var(--ss-green-dark); box-shadow: 0 3px 10px #0f6b5a33; }
+.ss-pill-ghost:hover:not(:disabled) { background: var(--ss-pale); box-shadow: inset 0 0 0 1.5px var(--ss-green); }
+.ss-pill:not(.ss-pill-solid):not(.ss-pill-ghost):not(.ss-pill-static):not(.ss-pill-pending):hover:not(:disabled) { background: #d3eadf; }
+.ss-pill-static, .ss-pill-pending { cursor: default; }
+.ss-top-actions .ss-pill-solid:hover:not(:disabled) { background: var(--ss-pale); color: var(--ss-green-deep); box-shadow: 0 3px 10px #0003; }
+.ss-top-actions .ss-pill-ghost:hover:not(:disabled) { background: #ffffff1f; }
+.ss-icon-button:hover { background: var(--ss-pale); color: var(--ss-green); box-shadow: 0 2px 8px #0f6b5a22; }
+.ss-search-link:hover { box-shadow: 0 0 0 1.5px #cfe2d9, 0 2px 8px #0000000d; color: var(--ss-green); }
+.ss-person-main:hover strong, .ss-top-person:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.ss-link-button:hover, .ss-green:hover, .ss-more:hover, .ss-switch a:hover { opacity: .75; }
+.ss-button:disabled, .ss-pill:disabled { opacity: .55; cursor: not-allowed; }
