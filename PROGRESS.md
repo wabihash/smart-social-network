@@ -91,8 +91,8 @@ The app is a React front end (`frontend/`) talking to a FastAPI back end (`src/a
 | Suite | Command | Result |
 |---|---|---|
 | Python unit and API tests | `python -m unittest discover -s tests -t .` | 196 passed |
-| Frontend tests | `cd frontend && npm test` | 13 passed |
-| End-to-end demo in a real browser, against Neon | `cd frontend && npm run e2e` | 16 of 16 passed |
+| Frontend tests | `cd frontend && npm test` | 16 passed |
+| End-to-end demo in a real browser | `cd frontend && npm run e2e` | 17 of 17 passed (the earlier 16 also passed against Neon) |
 
 ## Experimental evaluation
 
