@@ -652,11 +652,20 @@ def pending_request_targets(user_id: int) -> set[int]:
             return {row[0] for row in cur.fetchall()}
 
 def dismiss_user(user_id: int, dismissed_id: int) -> bool:
+    """Hide a person from suggestions; False if they were already hidden.
+
+    A request this user sent them that is still pending is cancelled too, with
+    the unread notification it created. Requests received from them are kept.
+    """
     try:
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute("INSERT INTO public.dismissed(user_id,dismissed_id) VALUES(%s,%s) ON CONFLICT DO NOTHING RETURNING user_id", (user_id,dismissed_id))
-                return cur.fetchone() is not None
+                created = cur.fetchone() is not None
+                cur.execute("DELETE FROM public.friend_requests WHERE from_id=%s AND to_id=%s AND status='pending'", (user_id,dismissed_id))
+                if cur.rowcount > 0:
+                    cur.execute("DELETE FROM public.notifications WHERE user_id=%s AND actor_id=%s AND \"read\"=FALSE AND message LIKE '%% sent you a friend request.'", (dismissed_id,user_id))
+                return created
     except Exception as exc:
         if _sqlstate(exc) in {"23503", "23514"}: return False
         raise
