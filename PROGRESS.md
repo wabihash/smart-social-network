@@ -126,7 +126,7 @@ The app is a React front end (`frontend/`) talking to a FastAPI back end (`src/a
 
 - Building the graph and the trie touch every user and friendship, so they grow with the network, as O(V + E) and O(L) predict.
 - BFS, mutual counting and the full recommendation only visit one user's friends and friends of friends. With about 10 friends per user that neighbourhood stays the same size, so the time stays under 1 ms at every network size.
-- With more friends per user, those same steps do grow. From 10 to 100 friends (10×), BFS took about 100× longer, because it visits friends of friends, about d² people. Mutual counting grew the most, because it has more candidates and also compares more friends for each one. So the cost of a recommendation depends on how many friends people have, not only on how many users there are.
+- With more friends per user, those same steps do grow. From 10 to 100 friends (10×), BFS took about 100× longer, because it visits friends of friends, about d² people. Mutual counting grew the most, because it has more candidates and also compares more friends for each one. For the timed user, the candidates (C) went from 93 to 6,455 and the friends (d) from 8 to 106. The bubble sort was not the reason: each candidate shared only 1 or 2 friends on average, so the worst case O(C · d²) was not reached. So the cost of a recommendation depends on how many friends people have, not only on how many users there are.
 - Trie search grew about 100× for 100× more users, although its worst case is O(P + K + R²). The benchmark names come out of the trie already in order, which is the best case of the insertion sort, O(R).
 
 ## Limitations and improvements
