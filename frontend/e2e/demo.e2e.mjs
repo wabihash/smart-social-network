@@ -297,7 +297,7 @@ test('17 performance: the benchmark times every algorithm at four sizes', async 
   await page.waitForSelector('text=Full recommendation', { timeout: 60000 });
   assert.equal(await page.locator('.ss-bench').count(), 7);
   assert.equal(await page.locator('.ss-bench-row').count(), 28);
-  assertInOrder(await textOf('.ss-bench'), ['Build the graph', 'O(V + E)', '100', '1,000', '5,000', '10,000', 'more users']);
+  assertInOrder(await textOf('.ss-bench'), ['Build the graph', 'O(V + E)', '100', '1,000', '5,000', '10,000', 'more users', 'Theory', 'Measured']);
   await page.click('text=Show as table');
   assert.equal(await page.locator('.ss-bench-table tbody tr').count(), 7);
   // The second test: the same users, more friends each.
@@ -305,7 +305,7 @@ test('17 performance: the benchmark times every algorithm at four sizes', async 
   await page.waitForSelector('.ss-friends-test .ss-bench', { timeout: 120000 });
   assert.equal(await page.locator('.ss-friends-test .ss-bench').count(), 5);
   assert.equal(await page.locator('.ss-friends-test .ss-bench-row').count(), 15);
-  assertInOrder(await textOf('.ss-friends-test .ss-bench'), ['Build the graph', 'O(V + E)', '10', '50', '100', 'more friends']);
+  assertInOrder(await textOf('.ss-friends-test .ss-bench'), ['Build the graph', 'O(V + E)', '10', '50', '100', 'more friends', 'Theory', 'Measured']);
 });
 
 test('the menu on the left reaches every screen and marks the open one', async () => {

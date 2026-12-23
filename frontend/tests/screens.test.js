@@ -141,6 +141,20 @@ test('performance helpers: growth and readable times', async () => {
   assert.equal(formatMs(33.47), '33.5 ms');
 });
 
+test('performance helpers: theory next to measurement', async () => {
+  const { compareGrowth, formatTimes, theoryTimes } = await import('../src/lib/helpers.js');
+  const verdict = (steps, times_ms) => compareGrowth([100, 10000], { steps, times_ms })?.verdict;
+  assert.deepEqual(compareGrowth([100, 10000], { steps: [10, 1000], times_ms: [1, 150] }), { theory: 100, measured: 150, verdict: 'agrees' });
+  assert.equal(verdict([10, 1000], [1, 270]), 'above');
+  assert.equal(verdict([10, 1000], [1, 40]), 'below');
+  assert.equal(verdict(undefined, [1, 40]), undefined);
+  assert.equal(verdict([10, 1000], [0, 40]), undefined);
+  assert.deepEqual(theoryTimes({ steps: [10, 50, 100], times_ms: [2, 9, 30] }), [2, 10, 20]);
+  assert.equal(theoryTimes({ times_ms: [2, 9] }), null);
+  assert.equal(formatTimes(0.93), '0.9×');
+  assert.equal(formatTimes(1234.4), '1,234×');
+});
+
 test('the menu on the left lists every screen', async () => {
   const layout = await readFile(new URL('../src/components/Layout.jsx', import.meta.url), 'utf8');
   for (const id of ['04', '05', '06', '09', '10', '11', '12', '13', '14', '15', '16', '17']) {

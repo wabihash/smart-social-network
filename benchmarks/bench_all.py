@@ -7,6 +7,7 @@ Each size builds a random network with a fixed seed, then times each step.
 Each step runs three times and the median is reported, in milliseconds.
 """
 
+import math
 import random
 import statistics
 import time
@@ -49,15 +50,55 @@ def median_ms(func):
     return statistics.median(times)
 
 
-def bench_size(n, per_user=FRIENDSHIPS_PER_USER):
+def trie_nodes_below(trie, prefix):
+    """Count the trie nodes a prefix search visits below the prefix."""
+    node = trie.root
+    for char in prefix.lower():
+        node = node["children"][char]
+    stack, nodes = [node], 0
+    while stack:
+        nodes += 1
+        stack.extend(stack.pop()["children"].values())
+    return nodes
+
+
+def theory_steps(users, friendships, graph, trie, mutuals):
+    """Fill each Big-O formula with the real numbers of this network.
+
+    The result is a number of steps, not a time. Only its growth from one size
+    to the next is compared with the measured times. Two formulas in COMPLEXITY
+    are worst cases that this data never reaches, so the real case is counted:
+      - count mutuals: C * d checks, then s² to sort the s friends that a
+        candidate really shares (the worst case has s = d).
+      - trie prefix: the names come out already in order, so the insertion
+        sort needs R steps, not R².
+    """
+    friends = graph.friends_of(1)
+    d, c = len(friends), len(mutuals)
+    bfs = d + sum(len(graph.friends_of(f)) for f in friends)
+    counting = c * d + sum(len(shared) ** 2 for shared in mutuals.values())
+    sorting = c * math.log2(c) if c > 1 else c
+    return {
+        "build graph": len(users) + len(friendships),
+        "build trie": sum(len(name) for name in users.values()),
+        "bfs depth 2": bfs,
+        "count mutuals": counting,
+        "merge sort candidates": round(sorting),
+        "trie prefix 'User'": len("User") + trie_nodes_below(trie, "User") + len(users),
+        "recommend (full)": round(bfs + counting + sorting),
+    }
+
+
+def measure(n, per_user=FRIENDSHIPS_PER_USER):
+    """Time every step on one network, and count the steps Big-O predicts."""
     users, friendships = make_network(n, per_user=per_user)
     graph = build_graph(users, friendships)
     trie = build_trie(users)
-    _friends, candidates = bfs_depth2(graph, 1)
+    friends, candidates = bfs_depth2(graph, 1)
     mutuals = count_mutuals(graph, 1, candidates)
     items = [(cid, graph.name_of(cid), len(shared)) for cid, shared in mutuals.items()]
 
-    return {
+    times = {
         "build graph": median_ms(lambda: build_graph(users, friendships)),
         "build trie": median_ms(lambda: build_trie(users)),
         "bfs depth 2": median_ms(lambda: bfs_depth2(graph, 1)),
@@ -66,6 +107,17 @@ def bench_size(n, per_user=FRIENDSHIPS_PER_USER):
         "trie prefix 'User'": median_ms(lambda: trie.starts_with("User")),
         "recommend (full)": median_ms(lambda: recommend(graph, 1)),
     }
+    # Counted after the timing, so it can't slow the timed steps down.
+    return {
+        "times": times,
+        "steps": theory_steps(users, friendships, graph, trie, mutuals),
+        "user": {"friends": len(friends), "candidates": len(candidates)},
+    }
+
+
+def bench_size(n, per_user=FRIENDSHIPS_PER_USER):
+    """Return only the median time of every step, in milliseconds."""
+    return measure(n, per_user)["times"]
 
 
 # Expected growth of each timed step, for the Performance screen and the
@@ -84,19 +136,29 @@ COMPLEXITY = {
 }
 
 
+def operation_rows(results, names):
+    """One row per operation: its Big-O, median times and predicted steps."""
+    return [
+        {
+            "name": op,
+            "big_o": COMPLEXITY[op],
+            "times_ms": [round(r["times"][op], 4) for r in results],
+            "steps": [r["steps"][op] for r in results],
+        }
+        for op in names
+    ]
+
+
 def run(sizes=SIZES):
     """Time every step at each size and return the results as plain data."""
-    results = {n: bench_size(n) for n in sizes}
-    operations = list(results[sizes[0]].keys())
+    results = [measure(n) for n in sizes]
     return {
         "sizes": list(sizes),
         "runs": RUNS,
         "seed": SEED,
         "friendships_per_user": FRIENDSHIPS_PER_USER,
-        "operations": [
-            {"name": op, "big_o": COMPLEXITY.get(op, ""), "times_ms": [round(results[n][op], 4) for n in sizes]}
-            for op in operations
-        ],
+        "timed_user": [r["user"] for r in results],
+        "operations": operation_rows(results, results[0]["times"]),
     }
 
 
@@ -117,16 +179,14 @@ FRIENDS_TEST_STEPS = [
 def run_friends(friends=FRIENDS_PER_USER, users=FRIENDS_TEST_USERS):
     """Time the friendship steps for a growing number of friends per user."""
     # Each friendship counts for both people, so f friends need f / 2 each.
-    results = {f: bench_size(users, per_user=f // 2) for f in friends}
+    results = [measure(users, per_user=f // 2) for f in friends]
     return {
         "users": users,
         "friends": list(friends),
         "runs": RUNS,
         "seed": SEED,
-        "operations": [
-            {"name": op, "big_o": COMPLEXITY[op], "times_ms": [round(results[f][op], 4) for f in friends]}
-            for op in FRIENDS_TEST_STEPS
-        ],
+        "timed_user": [r["user"] for r in results],
+        "operations": operation_rows(results, FRIENDS_TEST_STEPS),
     }
 
 
