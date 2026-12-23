@@ -58,7 +58,7 @@ This part is for anyone trying the app, no programming needed. Start the API and
 
 1. **Log in or sign up.** On the Welcome screen, choose *Log in* and use a demo account such as `abel@example.com` with the shared demo password. Or choose *Sign up* to make your own account with a name, email and password.
 2. **Home** shows your newest suggestions, friend requests and notifications.
-3. **Suggestions** lists people you may know, best match first. The number is how many friends you share. Tap *Add* to send a friend request, or *Dismiss* to hide someone (you can undo it, and find them later under *Dismissed*).
+3. **Suggestions** lists people you may know, best match first. The number is how many friends you share. Tap *Add* to send a friend request, or *Dismiss* to hide someone, which also cancels a request you sent them (you can undo the dismissal, and find them later under *Dismissed*).
 4. **Why suggested?** Tap a suggestion to see the friends you share and the path that links you.
 5. **Search** finds people as you type the start of their name, for example "Ab".
 6. **Friends and requests.** *My friends* lists your friends (use *…* to remove one). *Friend requests* lets you accept or decline. *Notifications* tells you when someone added or accepted you.

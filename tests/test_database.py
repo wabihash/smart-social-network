@@ -128,5 +128,27 @@ class TestDatabasePagingQueries(unittest.TestCase):
         self.assertIn("ANY(%s)", cursor.calls[2][0])
 
 
+class TestDismissCancelsRequest(unittest.TestCase):
+    def dismiss(self, cancelled):
+        cursor = _FakeCursor()
+        cursor.fetchone = lambda: (1,)
+        cursor.rowcount = cancelled
+        with patch("src.database._connect", return_value=_FakeConnection(cursor)):
+            self.assertTrue(database.dismiss_user(1, 4))
+        return cursor.calls
+
+    def test_cancels_only_my_pending_request_and_its_notification(self):
+        calls = self.dismiss(cancelled=1)
+        self.assertEqual(len(calls), 3)
+        self.assertIn("DELETE FROM public.friend_requests", calls[1][0])
+        self.assertIn("status='pending'", calls[1][0])
+        self.assertEqual(calls[1][1], (1, 4))      # from me, to them
+        self.assertIn("DELETE FROM public.notifications", calls[2][0])
+        self.assertEqual(calls[2][1], (4, 1))      # their notification about me
+
+    def test_leaves_notifications_alone_when_no_request_was_pending(self):
+        self.assertEqual(len(self.dismiss(cancelled=0)), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
