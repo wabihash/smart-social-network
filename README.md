@@ -64,7 +64,7 @@ This part is for anyone trying the app, no programming needed. Start the API and
 6. **Friends and requests.** *My friends* lists your friends (use *…* to remove one). *Friend requests* lets you accept or decline. *Notifications* tells you when someone added or accepted you.
 7. **My network** draws you, your friends (solid lines) and people two steps away (dashed lines).
 8. **Edit profile** changes your bio and photo. *Settings* and the bottom of the menu have *Log out*.
-9. **The menu on the left** is always there and reaches every screen, including *Load data*, which shows how messy data was cleaned, and *Performance*, where *Run benchmark* times each algorithm as the network grows, and *Run friends test* times them again as people get more friends.
+9. **The menu on the left** is always there and reaches every screen, including *Load data*, which shows how messy data was cleaned, and *Performance*, where *Run benchmark* times each algorithm as the network grows, and *Run friends test* times them again as people get more friends. Each result shows how much the time should grow in theory (Big-O), how much it really grew, and whether the two agree.
 
 To put the demo data back to the start, run `.venv\Scripts\python -m src.reset_demo`.
 

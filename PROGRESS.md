@@ -83,7 +83,7 @@ Merged into `main` in PR #29.
 | 13 Dismissed | hide or restore a suggestion | — |
 | 14 Edit profile, 15 Settings | name, bio, email, photo | — |
 | 16 Load data | the loader's cleaning report on the dirty tables in Neon | CSV/DB loader |
-| 17 Performance | times every algorithm at 100 to 10,000 users, and again with 10, 50 and 100 friends each | all of the above |
+| 17 Performance | times every algorithm at 100 to 10,000 users, and again with 10, 50 and 100 friends each, and compares the measured growth with the Big-O growth | all of the above |
 
 The app is a React front end (`frontend/`) talking to a FastAPI back end (`src/api.py`); all data lives in Neon PostgreSQL. See the README for how to run it.
 

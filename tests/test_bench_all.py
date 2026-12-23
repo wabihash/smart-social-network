@@ -64,6 +64,33 @@ class TestBenchAll(unittest.TestCase):
             self.assertEqual(len(op["times_ms"]), 2)
             self.assertTrue(op["big_o"].startswith("O("), op["name"])
 
+    def test_theory_steps_use_the_real_numbers_of_the_network(self):
+        # User 1 has friends 2 and 3. Candidates: 4 (shares 2 and 3), 5 (shares 3).
+        users = {i: "User 0" + str(i) for i in range(1, 6)}
+        friendships = [(1, 2), (1, 3), (2, 4), (3, 4), (3, 5)]
+        graph = bench_all.build_graph(users, friendships)
+        trie = bench_all.build_trie(users)
+        mutuals = bench_all.count_mutuals(graph, 1, [4, 5])
+
+        steps = bench_all.theory_steps(users, friendships, graph, trie, mutuals)
+
+        self.assertEqual(tuple(steps), OPERATIONS)
+        self.assertEqual(steps["build graph"], 5 + 5)
+        self.assertEqual(steps["build trie"], 5 * len("User 01"))
+        self.assertEqual(steps["bfs depth 2"], 2 + (2 + 3))
+        self.assertEqual(steps["count mutuals"], 2 * 2 + (2 ** 2 + 1 ** 2))
+        self.assertEqual(steps["merge sort candidates"], 2)
+        # Nodes from the prefix down: "r", " ", "0", then one per last digit.
+        self.assertEqual(steps["trie prefix 'User'"], 4 + 8 + 5)
+        self.assertEqual(steps["recommend (full)"], 7 + 9 + 2)
+
+    def test_run_gives_theory_steps_for_every_time(self):
+        data = bench_all.run([20, 50])
+
+        self.assertEqual(len(data["timed_user"]), 2)
+        for op in data["operations"]:
+            self.assertEqual(len(op["steps"]), len(op["times_ms"]))
+
     def test_import_does_not_run_benchmark_and_main_is_guarded(self):
         result = subprocess.run(
             [sys.executable, "-c", "import benchmarks.bench_all"],

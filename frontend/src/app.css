@@ -249,13 +249,20 @@ body { background: var(--ss-page); color: var(--ss-ink); }
 .ss-bench-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 10px; }
 .ss-bench-head strong { font-size: 15px; }
 .ss-bigo { padding: 2px 8px; border-radius: 999px; background: var(--ss-pale); color: var(--ss-green-dark); font: 600 12px ui-monospace, Menlo, Consolas, monospace; }
-.ss-bench-bars { display: grid; gap: 6px; }
+.ss-bench-bars { display: grid; gap: 10px; }
 .ss-bench-row { display: grid; grid-template-columns: 52px 1fr 70px; align-items: center; gap: 8px; font-size: 12px; }
 .ss-bench-n { color: var(--ss-muted); text-align: right; font-variant-numeric: tabular-nums; }
-.ss-bench-track { height: 12px; }
-.ss-bench-bar { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--ss-green); }
-.ss-bench-ms { color: var(--ss-ink); font-variant-numeric: tabular-nums; text-align: right; }
+.ss-bench-track { display: grid; gap: 2px; }
+.ss-bench-bar { display: block; height: 11px; border-radius: 0 4px 4px 0; background: #128a72; }
+.ss-key { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: #128a72; }
+.ss-bar-theory { background: #e08a1e; }
+.ss-bench-ms { display: grid; gap: 2px; font-size: 11px; line-height: 11px; color: var(--ss-ink); font-variant-numeric: tabular-nums; text-align: right; }
 .ss-bench-growth { margin: 10px 0 0; color: var(--ss-muted); font-size: 12px; }
+.ss-compare { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--ss-line); color: var(--ss-muted); font-size: 13px; }
+.ss-compare strong { color: var(--ss-ink); font-variant-numeric: tabular-nums; }
+.ss-verdict { padding: 2px 9px; border-radius: 999px; background: #ecebe5; color: var(--ss-ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ss-compare .ss-verdict { margin-left: auto; }
+.ss-verdict-agrees { background: var(--ss-pale); color: var(--ss-green-dark); }
 .ss-bench-table-wrap { padding: 10px; overflow-x: auto; }
 .ss-bench-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .ss-bench-table th, .ss-bench-table td { padding: 7px 6px; border-bottom: 1px solid var(--ss-line); text-align: right; }

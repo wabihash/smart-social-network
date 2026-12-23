@@ -168,6 +168,35 @@ export function growth(sizes, times) {
   };
 }
 
+// Theory next to measurement: how much the Big-O steps grew from the smallest
+// size to the biggest, how much the time grew, and whether they agree. Up to
+// 2 times apart counts as agreeing, because times change a little every run.
+export function compareGrowth(sizes, op) {
+  const measured = growth(sizes, op.times_ms).time;
+  const theory = growth(sizes, op.steps || [0]).time;
+  if (measured === null || theory === null) return null;
+  const gap = measured / theory;
+  const verdict = gap > 2 ? 'above' : gap < 0.5 ? 'below' : 'agrees';
+  return { theory, measured, verdict };
+}
+
+// The times to expect if the operation followed Big-O exactly: start from the
+// first measured time, then grow like the steps.
+export function theoryTimes(op) {
+  if (!op.steps || !(op.steps[0] > 0)) return null;
+  return op.steps.map(steps => op.times_ms[0] * (steps / op.steps[0]));
+}
+
+export const VERDICT_LABELS = {
+  agrees: '✓ Agrees',
+  above: '↑ Slower than theory',
+  below: '↓ Faster than theory',
+};
+
+export function formatTimes(ratio) {
+  return `${ratio < 10 ? ratio.toFixed(1) : Math.round(ratio).toLocaleString('en-US')}×`;
+}
+
 export function formatMs(ms) {
   if (ms >= 100) return `${ms.toFixed(0)} ms`;
   if (ms >= 10) return `${ms.toFixed(1)} ms`;

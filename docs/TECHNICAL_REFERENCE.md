@@ -42,7 +42,7 @@ Run order on a new database: `schema.sql`, `seed.sql`, `dirty_schema.sql`, `dirt
 | `src/api.py` | FastAPI endpoints used by the screens (section 8) |
 | `src/password_utils.py` | PBKDF2 password hashing |
 | `src/reset_demo.py` | Puts the demo data back to the start (`python -m src.reset_demo`) |
-| `benchmarks/bench_all.py` | Timing of every operation at growing sizes, and at a growing number of friends per user (screen 17) |
+| `benchmarks/bench_all.py` | Timing of every operation at growing sizes, and at a growing number of friends per user, next to the growth Big-O predicts (screen 17) |
 | `frontend/` | React screens (section 5) |
 
 Speed on Neon: `src/database.py` keeps the results of read-only queries for 10 seconds (`SSN_CACHE_SECONDS`) and empties that memory on every write, so a screen always shows its own changes. While the API runs it also sends Neon a tiny query every 4 minutes (`SSN_KEEP_AWAKE_SECONDS`) so the database does not fall asleep.
