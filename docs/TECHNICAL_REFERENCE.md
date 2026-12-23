@@ -95,7 +95,7 @@ Complexity: O(n) time for n rows, O(n) space. `load_network` is O(n + m) for n u
 | Merge sort | `src/merge_sort.py` | Order of the suggestions |
 | Trie | `src/trie.py` | Search (06) |
 | Adjacency list | `src/graph.py` | My friends (09), My network (12) |
-| Queue | `src/queue.py` | BFS order, requests and notifications (10, 11) |
+| Queue | `src/queue.py` | BFS order, friend requests (10) |
 | All of the above, timed | `benchmarks/bench_all.py` | Performance (17) |
 
 The Big-O of every operation is in the complexity analysis chapter (design plan, section 12).
