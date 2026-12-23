@@ -77,7 +77,8 @@ Merged into `main` in PR #29.
 | 04 Home, 05 People you may know | ranked friend suggestions | BFS depth 2, mutual counting, merge sort |
 | 06 Search | names starting with what you type | Trie prefix search |
 | 07 Why suggested, 08 Mutual friends | the path You → friend → them, and every shared friend | BFS, mutual counting |
-| 09 My friends, 10 Friend requests, 11 Notifications | add, remove, accept, decline; new-suggestion notifications | Graph, custom Queue |
+| 09 My friends, 10 Friend requests | add, remove, accept, decline | Graph, custom Queue (requests) |
+| 11 Notifications | friend request, accepted request and new-suggestion messages | Saved in a database table, newest first; new-suggestion messages come from BFS and mutual counting |
 | 12 My network | you, your friends and people two steps away | Graph, BFS |
 | 13 Dismissed | hide or restore a suggestion | — |
 | 14 Edit profile, 15 Settings | name, bio, email, photo | — |
