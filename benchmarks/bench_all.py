@@ -17,7 +17,7 @@ from src.main import build_graph, build_trie, recommend
 from src.merge_sort import merge_sort
 from src.mutual import count_mutuals
 
-SIZES = [100, 1000, 5000]
+SIZES = [100, 1000, 5000, 10000]
 FRIENDSHIPS_PER_USER = 5
 SEED = 42
 RUNS = 3
