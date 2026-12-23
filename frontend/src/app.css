@@ -261,6 +261,8 @@ body { background: var(--ss-page); color: var(--ss-ink); }
 .ss-bench-table th, .ss-bench-table td { padding: 7px 6px; border-bottom: 1px solid var(--ss-line); text-align: right; }
 .ss-bench-table th:first-child, .ss-bench-table td:first-child { text-align: left; }
 .ss-bench-table td small { display: block; color: var(--ss-muted); font-size: 11px; }
+.ss-friends-test { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--ss-line); }
+.ss-friends-test > h2 { margin: 0 0 14px; font: 700 17px Manrope, 'DM Sans', sans-serif; }
 
 /* The menu on the left */
 .ss-sidebar { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; background: #fff; border-right: 1px solid var(--ss-line); }

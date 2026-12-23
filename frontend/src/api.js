@@ -169,6 +169,11 @@ export function runBenchmark(sizes = [100, 1000, 5000, 10000]) {
   return request(`/benchmark?sizes=${sizes.join(",")}`);
 }
 
+// The second test: the same number of users, more friends each.
+export function runFriendsBenchmark() {
+  return request("/benchmark/friends");
+}
+
 // Right after logging in, ask for the main screens' data in the background,
 // so the first click on each screen is already instant. It waits a moment so
 // the screen you are on loads first, then asks one question at a time, so it

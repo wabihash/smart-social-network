@@ -82,7 +82,7 @@ Merged into `main` in PR #29.
 | 13 Dismissed | hide or restore a suggestion | — |
 | 14 Edit profile, 15 Settings | name, bio, email, photo | — |
 | 16 Load data | the loader's cleaning report on the dirty tables in Neon | CSV/DB loader |
-| 17 Performance | times every algorithm at 100 to 10,000 users | all of the above |
+| 17 Performance | times every algorithm at 100 to 10,000 users, and again with 10, 50 and 100 friends each | all of the above |
 
 The app is a React front end (`frontend/`) talking to a FastAPI back end (`src/api.py`); all data lives in Neon PostgreSQL. See the README for how to run it.
 
@@ -90,9 +90,9 @@ The app is a React front end (`frontend/`) talking to a FastAPI back end (`src/a
 
 | Suite | Command | Result |
 |---|---|---|
-| Python unit and API tests | `python -m unittest discover -s tests -t .` | 196 passed |
+| Python unit and API tests | `python -m unittest discover -s tests -t .` | 199 passed |
 | Frontend tests | `cd frontend && npm test` | 17 passed |
-| End-to-end demo in a real browser | `cd frontend && npm run e2e` | 17 of 17 passed (the earlier 16 also passed against Neon) |
+| End-to-end demo in a real browser | `cd frontend && npm run e2e` | 17 of 17 passed (on a local PostgreSQL copy; the earlier 16 also passed against Neon) |
 
 ## Experimental evaluation
 
@@ -110,15 +110,29 @@ The app is a React front end (`frontend/`) talking to a FastAPI back end (`src/a
 
 (Measured on one machine; numbers differ slightly on each run and laptop.)
 
+**Second test: the same 10,000 users, more friends each.** The first test changes only the number of users. This one keeps the users and changes only the friends. The same command prints it after the first table, and on screen 17 it is the *Run friends test* button. Median of 3 runs:
+
+| Operation | 10 friends | 50 friends | 100 friends |
+|---|---|---|---|
+| Build the graph | 26.3 ms | 190 ms | 439 ms |
+| BFS, two steps | 0.036 ms | 1.24 ms | 3.65 ms |
+| Count mutual friends | 0.069 ms | 9.16 ms | 54.2 ms |
+| Merge sort candidates | 0.113 ms | 4.28 ms | 13.2 ms |
+| Full recommendation | 0.259 ms | 16.2 ms | 83.3 ms |
+
+(Measured in a separate run from the first table, so the 10-friends column is close to its 10,000-users column but not equal. The trie is left out because names don't depend on friendships.)
+
 ## Comparison and interpretation
 
 - Building the graph and the trie touch every user and friendship, so they grow with the network, as O(V + E) and O(L) predict.
 - BFS, mutual counting and the full recommendation only visit one user's friends and friends of friends. With about 10 friends per user that neighbourhood stays the same size, so the time stays under 1 ms at every network size.
+- With more friends per user, those same steps do grow. From 10 to 100 friends (10×), BFS took about 100× longer, because it visits friends of friends, about d² people. Mutual counting grew the most, because it has more candidates and also compares more friends for each one. So the cost of a recommendation depends on how many friends people have, not only on how many users there are.
 - Trie search grew about 100× for 100× more users, although its worst case is O(P + K + R²). The benchmark names come out of the trie already in order, which is the best case of the insertion sort, O(R).
 
 ## Limitations and improvements
 
-- **Bottleneck: the database, not the algorithms.** The algorithms take under 1 ms, but each click first took 2 to 8 seconds, because every API call made several round trips to Neon. Fix: read results are kept in memory for 10 seconds and emptied on every change; reads skip BEGIN/COMMIT. Repeat calls went from seconds to under 0.01 s.
+- **People with many friends cost more.** With about 100 friends each, one full recommendation took about 83 ms instead of under 1 ms, and most of it was mutual counting. That is still fast for a click, but it would keep growing. A limit on the number of candidates checked would keep it small.
+- **Bottleneck: the database, not the algorithms.** With about 10 friends per user the algorithms take under 1 ms, but each click first took 2 to 8 seconds, because every API call made several round trips to Neon. Fix: read results are kept in memory for 10 seconds and emptied on every change; reads skip BEGIN/COMMIT. Repeat calls went from seconds to under 0.01 s.
 - Neon puts the database to sleep after about 5 minutes; waking took about 12 s. Fix: the API sends a tiny query every 4 minutes while it runs.
 - The graph is rebuilt from the database for each uncached request, O(V + E). For a much larger network it should be kept in memory and updated on each change.
 - The bubble sort in mutual counting (O(d²) per candidate) and the insertion sort in trie search (O(R²)) could be replaced by the project's merge sort.

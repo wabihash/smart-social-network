@@ -23,16 +23,16 @@ SEED = 42
 RUNS = 3
 
 
-def make_network(n, seed=SEED):
+def make_network(n, seed=SEED, per_user=FRIENDSHIPS_PER_USER):
     """Return (users, friendships) for n users.
 
-    It adds n * FRIENDSHIPS_PER_USER random friendships. Each one counts for
-    both people, so the average user ends up with about 10 friends.
+    It adds n * per_user random friendships. Each one counts for both people,
+    so with the usual 5 the average user ends up with about 10 friends.
     """
     rng = random.Random(seed)
     users = {i: f"User {i:05d}" for i in range(1, n + 1)}
     friendships = []
-    for _ in range(n * FRIENDSHIPS_PER_USER):
+    for _ in range(n * per_user):
         a, b = rng.randint(1, n), rng.randint(1, n)
         if a != b:
             friendships.append((a, b))
@@ -49,8 +49,8 @@ def median_ms(func):
     return statistics.median(times)
 
 
-def bench_size(n):
-    users, friendships = make_network(n)
+def bench_size(n, per_user=FRIENDSHIPS_PER_USER):
+    users, friendships = make_network(n, per_user=per_user)
     graph = build_graph(users, friendships)
     trie = build_trie(users)
     _friends, candidates = bfs_depth2(graph, 1)
@@ -100,6 +100,36 @@ def run(sizes=SIZES):
     }
 
 
+# The second test: the number of users stays the same and only the number of
+# friends grows. The trie steps are left out, because names don't depend on
+# friendships.
+FRIENDS_TEST_USERS = 10000
+FRIENDS_PER_USER = [10, 50, 100]
+FRIENDS_TEST_STEPS = [
+    "build graph",
+    "bfs depth 2",
+    "count mutuals",
+    "merge sort candidates",
+    "recommend (full)",
+]
+
+
+def run_friends(friends=FRIENDS_PER_USER, users=FRIENDS_TEST_USERS):
+    """Time the friendship steps for a growing number of friends per user."""
+    # Each friendship counts for both people, so f friends need f / 2 each.
+    results = {f: bench_size(users, per_user=f // 2) for f in friends}
+    return {
+        "users": users,
+        "friends": list(friends),
+        "runs": RUNS,
+        "seed": SEED,
+        "operations": [
+            {"name": op, "big_o": COMPLEXITY[op], "times_ms": [round(results[f][op], 4) for f in friends]}
+            for op in FRIENDS_TEST_STEPS
+        ],
+    }
+
+
 def main():
     results = {n: bench_size(n) for n in SIZES}
     operations = list(results[SIZES[0]].keys())
@@ -110,6 +140,14 @@ def main():
         row = op.ljust(24) + "".join(f"{results[n][op]:>13.3f}" + " " for n in SIZES)
         print(row)
     print("\nTimes are medians of", RUNS, "runs, in milliseconds. Seed", SEED, ".")
+
+    more = run_friends()
+    print(f"\nSame {more['users']} users, more friends per user:\n")
+    header = "operation".ljust(24) + "".join(f"friends={f}".rjust(14) for f in more["friends"])
+    print(header)
+    print("-" * len(header))
+    for op in more["operations"]:
+        print(op["name"].ljust(24) + "".join(f"{t:>13.3f} " for t in op["times_ms"]))
 
 
 if __name__ == "__main__":

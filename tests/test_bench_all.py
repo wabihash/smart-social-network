@@ -47,6 +47,23 @@ class TestBenchAll(unittest.TestCase):
             self.assertIsInstance(elapsed_ms, (int, float))
             self.assertGreaterEqual(elapsed_ms, 0)
 
+    def test_more_friendships_per_user_adds_friends_not_users(self):
+        few_users, few = bench_all.make_network(50)
+        many_users, many = bench_all.make_network(50, per_user=20)
+
+        self.assertEqual(few_users, many_users)
+        self.assertGreater(len(many), 3 * len(few))
+
+    def test_run_friends_times_each_step_for_each_number_of_friends(self):
+        data = bench_all.run_friends(friends=[4, 10], users=50)
+
+        self.assertEqual(data["users"], 50)
+        self.assertEqual(data["friends"], [4, 10])
+        self.assertEqual([op["name"] for op in data["operations"]], bench_all.FRIENDS_TEST_STEPS)
+        for op in data["operations"]:
+            self.assertEqual(len(op["times_ms"]), 2)
+            self.assertTrue(op["big_o"].startswith("O("), op["name"])
+
     def test_import_does_not_run_benchmark_and_main_is_guarded(self):
         result = subprocess.run(
             [sys.executable, "-c", "import benchmarks.bench_all"],

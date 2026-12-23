@@ -30,4 +30,7 @@ test('the benchmark is never cached', async () => {
   await api.runBenchmark([100]);
   await api.runBenchmark([100]);
   assert.equal(calls.length, 2);
+  await api.runFriendsBenchmark();
+  await api.runFriendsBenchmark();
+  assert.deepEqual(calls.slice(2), ['GET /benchmark/friends', 'GET /benchmark/friends']);
 });
