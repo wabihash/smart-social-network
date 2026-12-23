@@ -42,7 +42,7 @@ Run order on a new database: `schema.sql`, `seed.sql`, `dirty_schema.sql`, `dirt
 | `src/api.py` | FastAPI endpoints used by the screens (section 8) |
 | `src/password_utils.py` | PBKDF2 password hashing |
 | `src/reset_demo.py` | Puts the demo data back to the start (`python -m src.reset_demo`) |
-| `benchmarks/bench_all.py` | Timing of every operation at growing sizes (screen 17) |
+| `benchmarks/bench_all.py` | Timing of every operation at growing sizes, and at a growing number of friends per user (screen 17) |
 | `frontend/` | React screens (section 5) |
 
 Speed on Neon: `src/database.py` keeps the results of read-only queries for 10 seconds (`SSN_CACHE_SECONDS`) and empties that memory on every write, so a screen always shows its own changes. While the API runs it also sends Neon a tiny query every 4 minutes (`SSN_KEEP_AWAKE_SECONDS`) so the database does not fall asleep.
@@ -122,7 +122,7 @@ The screens are a React app in `frontend/` (React 18 and Vite). Each screen has 
 | 14 | Edit profile | `EditProfileScreen.jsx` | `PUT /users/{id}`, `/users/{id}/photo` |
 | 15 | Settings | `SettingsScreen.jsx` | none |
 | 16 | Load data (cleaning report) | `CleaningReportScreen.jsx` | `GET /cleaning-report` |
-| 17 | Performance | `PerformanceScreen.jsx` | `GET /benchmark` |
+| 17 | Performance | `PerformanceScreen.jsx` | `GET /benchmark`, `GET /benchmark/friends` |
 
 Shared parts are in `frontend/src/components/`: `Layout.jsx` has the full-screen layout: a menu on the left that links to every screen and marks the open one, and the screen itself on the right. Screens 01, 02, 03 and 16 can be opened without logging in; the others send you to Log in first.
 
@@ -132,9 +132,9 @@ One file per module in `tests/`. The loader has two files: `tests/test_loader.py
 
 | Suite | Command | Count |
 |---|---|---|
-| Python | `python -m unittest discover -s tests -t .` | 196 tests |
-| Frontend helpers | `cd frontend` then `npm test` | 13 tests |
-| End to end (real browser, needs API, screens and `DEMO_PASSWORD`) | `cd frontend` then `npm run e2e` | 16 steps |
+| Python | `python -m unittest discover -s tests -t .` | 199 tests |
+| Frontend helpers | `cd frontend` then `npm test` | 17 tests |
+| End to end (real browser, needs API, screens and `DEMO_PASSWORD`) | `cd frontend` then `npm run e2e` | 17 steps |
 
 The end-to-end test walks through every screen from 01 to 17 in a real browser, including the menu on the left, and fails if any screen throws an error.
 

@@ -542,3 +542,9 @@ def run_benchmark(sizes: str = Query(default="100,1000,5000,10000", max_length=6
     if not 1 <= len(parsed) <= 5 or any(not 10 <= n <= 20000 for n in parsed):
         raise HTTPException(400, "Give 1 to 5 sizes, each from 10 to 20000")
     return bench_all.run(sorted(set(parsed)))
+
+
+# The second test on screen 17: the same number of users, more friends each.
+@app.get("/benchmark/friends")
+def run_friends_benchmark():
+    return bench_all.run_friends()

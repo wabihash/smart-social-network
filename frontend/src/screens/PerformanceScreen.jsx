@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { runBenchmark } from '../api.js';
+import { runBenchmark, runFriendsBenchmark } from '../api.js';
 import { BackHeader, Message } from '../components/Layout.jsx';
 import { BENCH_LABELS, formatMs, growth } from '../lib/helpers.js';
 
 const count = n => n.toLocaleString('en-US');
 
-function OperationCard({ op, sizes }) {
+function OperationCard({ op, sizes, unit = 'users' }) {
   const max = Math.max(...op.times_ms, 0.0001);
   const g = growth(sizes, op.times_ms);
   return (
@@ -16,7 +16,7 @@ function OperationCard({ op, sizes }) {
       </div>
       <div className="ss-bench-bars">
         {sizes.map((n, i) => (
-          <div className="ss-bench-row" key={n} title={`${count(n)} users: ${op.times_ms[i]} ms`}>
+          <div className="ss-bench-row" key={n} title={`${count(n)} ${unit}: ${op.times_ms[i]} ms`}>
             <span className="ss-bench-n">{count(n)}</span>
             <span className="ss-bench-track">
               <span className="ss-bench-bar" style={{ width: `${Math.max(1.5, (op.times_ms[i] / max) * 100)}%` }} />
@@ -26,9 +26,38 @@ function OperationCard({ op, sizes }) {
         ))}
       </div>
       {g.time !== null && (
-        <p className="ss-bench-growth">{g.size}× more users → {g.time < 10 ? g.time.toFixed(1) : Math.round(g.time)}× the time</p>
+        <p className="ss-bench-growth">{g.size}× more {unit} → {g.time < 10 ? g.time.toFixed(1) : Math.round(g.time)}× the time</p>
       )}
     </div>
+  );
+}
+
+// The second test: the number of users stays the same, the friends grow.
+function FriendsTest() {
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function run() {
+    setBusy(true);
+    setError('');
+    try { setData(await runFriendsBenchmark()); } catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+
+  return (
+    <section className="ss-friends-test">
+      <h2>What if people have more friends?</h2>
+      <p className="ss-muted ss-lead">The same 10,000 users every time, with about 10, 50 and 100 friends each. Median of 3 runs. It takes a few seconds.</p>
+      <button className="ss-button ss-button-primary" onClick={run} disabled={busy}>{busy ? 'Running…' : data ? 'Run friends test again' : 'Run friends test'}</button>
+      <Message>{error}</Message>
+      {data && (
+        <>
+          <div className="ss-section-head"><h2>Results (friends per user)</h2></div>
+          {data.operations.map(op => <OperationCard key={op.name} op={op} sizes={data.friends} unit="friends" />)}
+          <p className="ss-note">With more friends there are more friends of friends to visit, compare and sort, so BFS, mutual friends, merge sort and the full recommendation grow. The time depends on how many friends people have, not only on how many users there are.</p>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -75,6 +104,7 @@ export default function PerformanceScreen() {
           <p className="ss-note">These are the algorithms alone, in memory. A click in the app also waits for the database in Neon, which takes far longer than the algorithms themselves.</p>
         </>
       )}
+      <FriendsTest />
     </>
   );
 }

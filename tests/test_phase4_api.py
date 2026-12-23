@@ -142,6 +142,15 @@ class TestBenchmarkEndpoint(unittest.TestCase):
             self.assertTrue(all(t >= 0 for t in op["times_ms"]))
             self.assertTrue(op["big_o"].startswith("O("), op["name"])
 
+    def test_friends_benchmark_returns_the_second_test(self):
+        from fastapi.testclient import TestClient
+        from src.api import app
+        with patch("src.api.bench_all.run_friends", return_value={"friends": [10, 50, 100]}) as run:
+            response = TestClient(app).get("/benchmark/friends")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"friends": [10, 50, 100]})
+        run.assert_called_once_with()
+
     def test_benchmark_rejects_bad_sizes(self):
         from fastapi.testclient import TestClient
         from src.api import app

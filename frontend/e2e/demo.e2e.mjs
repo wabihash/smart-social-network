@@ -300,6 +300,12 @@ test('17 performance: the benchmark times every algorithm at four sizes', async 
   assertInOrder(await textOf('.ss-bench'), ['Build the graph', 'O(V + E)', '100', '1,000', '5,000', '10,000', 'more users']);
   await page.click('text=Show as table');
   assert.equal(await page.locator('.ss-bench-table tbody tr').count(), 7);
+  // The second test: the same users, more friends each.
+  await page.click('text=Run friends test');
+  await page.waitForSelector('.ss-friends-test .ss-bench', { timeout: 120000 });
+  assert.equal(await page.locator('.ss-friends-test .ss-bench').count(), 5);
+  assert.equal(await page.locator('.ss-friends-test .ss-bench-row').count(), 15);
+  assertInOrder(await textOf('.ss-friends-test .ss-bench'), ['Build the graph', 'O(V + E)', '10', '50', '100', 'more friends']);
 });
 
 test('the menu on the left reaches every screen and marks the open one', async () => {
