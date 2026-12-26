@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { login, signup } from '../api.js';
+import { isGmail, login, signup } from '../api.js';
 import { BackHeader, Message, Shell, go } from '../components/Layout.jsx';
 import { bfsLayers } from '../lib/helpers.js';
 
@@ -81,9 +81,6 @@ export function WelcomeScreen() {
   );
 }
 
-// Same rule as POST /auth/signup: new accounts must use Gmail.
-const GMAIL = /^[a-z0-9._%+-]+@gmail\.com$/i;
-
 function AuthForm({ mode, onSignedIn }) {
   const isSignup = mode === 'signup';
   const [name, setName] = useState('');
@@ -96,7 +93,7 @@ function AuthForm({ mode, onSignedIn }) {
     event.preventDefault();
     setError('');
     if (isSignup && !name.trim()) return setError('Enter your full name.');
-    if (isSignup && !GMAIL.test(email.trim())) return setError('Use a Gmail address, like you@gmail.com.');
+    if (isSignup && !isGmail(email.trim())) return setError('Use a Gmail address, like you@gmail.com.');
     if (isSignup && password.length < 8) return setError('Password must be at least 8 characters.');
     setBusy(true);
     try {

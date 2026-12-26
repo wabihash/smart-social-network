@@ -74,7 +74,7 @@ To put the demo data back to the start, run `.venv\Scripts\python -m src.reset_d
 | --- | --- | --- | --- |
 | POST | `/auth/signup` | 02 | `{name, email, password}`; 400 if the email is not `@gmail.com`; 409 if the email exists |
 | POST | `/auth/login` | 03 | `{email, password}`; 401 "Wrong email or password" |
-| GET / PUT | `/users/{id}` | 14 | profile `{name, bio, email}`; never returns the password hash |
+| GET / PUT | `/users/{id}` | 14 | profile `{name, bio, email}`; never returns the password hash; 400 if the email is changed to one that is not `@gmail.com` |
 | PUT / GET / DELETE | `/users/{id}/photo` | 14 | JPEG or PNG data URL, at most 300 KB |
 | GET | `/users/{id}/suggestions` | 04, 05 | BFS depth 2, mutual counts, merge sort; dismissed people removed |
 | POST / DELETE | `/dismissed`, `/dismissed/{id}/{dismissed_id}` | 05, 13 | dismiss and undo |

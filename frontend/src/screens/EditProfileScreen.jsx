@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { deletePhoto, getUser, updateProfile, uploadPhoto } from '../api.js';
+import { deletePhoto, getUser, isGmail, updateProfile, uploadPhoto } from '../api.js';
 import Avatar from '../components/Avatar.jsx';
 import Icon from '../components/Icons.jsx';
 import { BackHeader, Message } from '../components/Layout.jsx';
@@ -61,6 +61,8 @@ export default function EditProfileScreen({ user, photoVersion, onUserChange }) 
     setNotice('');
     if (!name.trim()) return setError('Full name cannot be empty.');
     if (bio.length > BIO_LIMIT) return setError(`Short bio can be at most ${BIO_LIMIT} characters.`);
+    const emailChanged = email.trim().toLowerCase() !== (user.email || '').toLowerCase();
+    if (emailChanged && !isGmail(email.trim())) return setError('Use a Gmail address, like you@gmail.com.');
     setBusy(true);
     try {
       const saved = await updateProfile(user.id, { name: name.trim(), bio, email: email.trim() });

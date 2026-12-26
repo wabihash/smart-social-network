@@ -178,6 +178,10 @@ test('14 and 15 edit the bio and upload a photo that shows on Home', async () =>
   await page.fill('textarea', 'Product designer in Addis Ababa.');
   await page.click('text=Save changes');
   assert.match(await textOf('.ss-message-ok'), /Saved/);
+  // Abel keeps the @example.com address, but cannot change to another non-Gmail one.
+  await page.fill('input[type=email]', 'abel@yahoo.com');
+  await page.click('text=Save changes');
+  await page.waitForSelector('text=Use a Gmail address');
   // A tiny PNG made on the fly, so the test needs no picture file.
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   await page.setInputFiles('input[type=file]', { name: 'me.png', mimeType: 'image/png', buffer: png });

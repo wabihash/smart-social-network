@@ -168,7 +168,17 @@ class TestAPI(unittest.TestCase):
 
     @patch("src.api.database.update_profile", side_effect=__import__("src.database", fromlist=["EmailTakenError"]).EmailTakenError())
     def test_profile_duplicate_email(self, update):
-        self.assertEqual(self.client.put("/users/1", json={"name":"A","email":"used@example.com"}).status_code, 409)
+        self.assertEqual(self.client.put("/users/1", json={"name":"A","email":"used@gmail.com"}).status_code, 409)
+
+    @patch("src.api.database.update_profile", return_value=True)
+    @patch("src.api.database.get_user", return_value={"id":1,"name":"A","email":"abel@example.com","bio":None,"has_photo":False})
+    def test_profile_email_change_must_be_gmail(self, get, update):
+        for email in ("new@example.com", "a@yahoo.com", "bad", ""):
+            r = self.client.put("/users/1", json={"name":"A","email":email})
+            self.assertEqual((email, r.status_code), (email, 400))
+        update.assert_not_called()
+        for email in ("ABEL@example.com", "abel@gmail.com"):
+            self.assertEqual(self.client.put("/users/1", json={"name":"A","email":email}).status_code, 200)
 
     @patch("src.api.database.update_profile", return_value=False)
     def test_profile_unknown_user(self, update):

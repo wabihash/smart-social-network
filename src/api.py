@@ -200,8 +200,8 @@ def read_all(user_id:int):
 
 _DUMMY_HASH = hash_password("fixed-dummy-password")
 
-# New accounts must use Gmail. Log in has no such rule, so the demo users
-# (@example.com) and older accounts keep working.
+# Sign up and a changed profile email must use Gmail. Log in has no such rule,
+# so the demo users (@example.com) and older accounts keep working.
 _GMAIL = re.compile(r"[a-z0-9._%+-]+@gmail\.com", re.IGNORECASE)
 
 @app.post("/auth/signup", status_code=201)
@@ -498,8 +498,13 @@ def get_dismissed(user_id: int = Query(gt=0)):
 @app.put("/users/{user_id}")
 def update_user_profile(user_id: int = Path(gt=0), body: ProfileBody = ...):
     try:
-        if body.email is not None and (len(body.email.strip()) > 254 or "@" not in body.email or not all(body.email.strip().split("@", 1))):
-            raise HTTPException(400, "Enter a valid email address")
+        if body.email is not None and (len(body.email.strip()) > 254 or not _GMAIL.fullmatch(body.email.strip())):
+            # The form sends the email with every save, so an account that already
+            # has another address may keep it, but not change to a new one.
+            current = database.get_user(user_id)
+            if current is None: raise HTTPException(404, "User not found")
+            if body.email.strip().lower() != (current["email"] or "").lower() or not body.email.strip():
+                raise HTTPException(400, "Use a Gmail address, like you@gmail.com")
         if not database.update_profile(user_id, body.name, body.bio, body.email, "bio" in body.model_fields_set):
             raise HTTPException(status_code=404, detail="User not found")
         return database.get_user(user_id)
