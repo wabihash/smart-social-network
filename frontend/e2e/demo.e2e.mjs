@@ -129,10 +129,10 @@ test('16 Load data shows the cleaning report before logging in', async () => {
   assertInOrder(await textOf('.ss-skipped'), ['duplicate friendship']);
 });
 
-test('01 to 03 sign up, duplicate email, wrong password, log out and log in', async () => {
+test('01 to 03 sign up, Gmail only, duplicate email, wrong password, log out and log in', async () => {
   await open('01');
   await page.click('text=Get started');
-  const email = `e2e.${Date.now()}@example.com`;
+  const email = `e2e.${Date.now()}@gmail.com`;
   await page.fill('input[autocomplete=name]', 'Test Student');
   await page.fill('input[type=email]', email);
   await page.fill('input[type=password]', 'e2e-test-pass');
@@ -145,9 +145,13 @@ test('01 to 03 sign up, duplicate email, wrong password, log out and log in', as
 
   await open('02');
   await page.fill('input[autocomplete=name]', 'Someone Else');
-  await page.fill('input[type=email]', 'ABEL@example.com');
+  await page.fill('input[type=email]', 'someone@example.com');
   await page.fill('input[type=password]', 'another-pass');
   await page.click('button[type=submit]');
+  assertInOrder(await textOf('.ss-message'), ['Use a Gmail address']);
+  await page.fill('input[type=email]', email.toUpperCase());
+  await page.click('button[type=submit]');
+  await page.locator('.ss-message', { hasText: 'already' }).waitFor();
   assertInOrder(await textOf('.ss-message'), ['already has an account']);
 
   await open('03');

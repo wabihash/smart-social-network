@@ -81,6 +81,9 @@ export function WelcomeScreen() {
   );
 }
 
+// Same rule as POST /auth/signup: new accounts must use Gmail.
+const GMAIL = /^[a-z0-9._%+-]+@gmail\.com$/i;
+
 function AuthForm({ mode, onSignedIn }) {
   const isSignup = mode === 'signup';
   const [name, setName] = useState('');
@@ -93,6 +96,7 @@ function AuthForm({ mode, onSignedIn }) {
     event.preventDefault();
     setError('');
     if (isSignup && !name.trim()) return setError('Enter your full name.');
+    if (isSignup && !GMAIL.test(email.trim())) return setError('Use a Gmail address, like you@gmail.com.');
     if (isSignup && password.length < 8) return setError('Password must be at least 8 characters.');
     setBusy(true);
     try {
@@ -120,7 +124,7 @@ function AuthForm({ mode, onSignedIn }) {
             </label>
           )}
           <label>Email
-            <input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" required />
+            <input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" placeholder="you@gmail.com" required />
           </label>
           <label>Password
             <input type="password" value={password} onChange={e => setPassword(e.target.value)}

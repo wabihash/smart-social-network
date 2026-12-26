@@ -200,11 +200,15 @@ def read_all(user_id:int):
 
 _DUMMY_HASH = hash_password("fixed-dummy-password")
 
+# New accounts must use Gmail. Log in has no such rule, so the demo users
+# (@example.com) and older accounts keep working.
+_GMAIL = re.compile(r"[a-z0-9._%+-]+@gmail\.com", re.IGNORECASE)
+
 @app.post("/auth/signup", status_code=201)
 def signup(body: SignupBody):
     name, email = body.name.strip(), body.email.strip()
     if not name or len(name) > 200: raise HTTPException(400, "Name must be nonblank and at most 200 characters")
-    if len(email) > 254 or "@" not in email or not all(email.split("@", 1)): raise HTTPException(400, "Enter a valid email address")
+    if len(email) > 254 or not _GMAIL.fullmatch(email): raise HTTPException(400, "Use a Gmail address, like you@gmail.com")
     if not 8 <= len(body.password) <= 128: raise HTTPException(400, "Password must be between 8 and 128 characters")
     try: return database.create_account(name, email, hash_password(body.password))
     except database.EmailTakenError: raise HTTPException(409, "That email already has an account")

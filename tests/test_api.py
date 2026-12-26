@@ -103,19 +103,27 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "healthy"})
 
-    @patch("src.api.database.create_account", return_value={"id": 4, "name": "Test Person", "email": "test@example.com", "bio": None, "has_photo": False})
+    @patch("src.api.database.create_account", return_value={"id": 4, "name": "Test Person", "email": "test@gmail.com", "bio": None, "has_photo": False})
     def test_signup(self, create):
-        r = self.client.post("/auth/signup", json={"name":" Test Person ","email":"TEST@example.com","password":"Correct-pass1"})
+        r = self.client.post("/auth/signup", json={"name":" Test Person ","email":"TEST@gmail.com","password":"Correct-pass1"})
         self.assertEqual(r.status_code, 201)
         self.assertNotIn("password_hash", r.json())
 
     @patch("src.api.database.create_account", side_effect=__import__("src.database", fromlist=["EmailTakenError"]).EmailTakenError())
     def test_signup_duplicate(self, create):
-        self.assertEqual(self.client.post("/auth/signup", json={"name":"A","email":"a@b","password":"12345678"}).status_code, 409)
+        self.assertEqual(self.client.post("/auth/signup", json={"name":"A","email":"a@gmail.com","password":"12345678"}).status_code, 409)
 
     def test_signup_rejects_bad_input(self):
-        for body in ({"name":" ","email":"a@b","password":"12345678"}, {"name":"A","email":"bad","password":"12345678"}, {"name":"A","email":"a@b","password":"short"}):
+        for body in ({"name":" ","email":"a@gmail.com","password":"12345678"}, {"name":"A","email":"bad","password":"12345678"}, {"name":"A","email":"a@gmail.com","password":"short"}):
             self.assertEqual(self.client.post("/auth/signup", json=body).status_code, 400)
+
+    @patch("src.api.database.create_account")
+    def test_signup_accepts_only_gmail(self, create):
+        for email in ("a@example.com", "a@yahoo.com", "a@gmail.co", "a@gmail.com.et", "a@notgmail.com", "a@mail.gmail.com", "@gmail.com", "a@b@gmail.com", "a b@gmail.com"):
+            r = self.client.post("/auth/signup", json={"name":"A","email":email,"password":"12345678"})
+            self.assertEqual((email, r.status_code), (email, 400))
+            self.assertIn("Gmail", r.json()["detail"])
+        create.assert_not_called()
 
     @patch("src.api.database.get_login_row", return_value={"id":1,"name":"Abel","email":"abel@example.com","bio":None,"has_photo":False,"password_hash":hash_password("Correct-pass1")})
     def test_login(self, row):

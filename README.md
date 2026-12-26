@@ -56,7 +56,7 @@ Neon puts the database to sleep after about 5 minutes without queries, and wakin
 
 This part is for anyone trying the app, no programming needed. Start the API and the screens first (see "Run the app" above), then open http://localhost:5173.
 
-1. **Log in or sign up.** On the Welcome screen, choose *Log in* and use a demo account such as `abel@example.com` with the shared demo password. Or choose *Sign up* to make your own account with a name, email and password.
+1. **Log in or sign up.** On the Welcome screen, choose *Log in* and use a demo account such as `abel@example.com` with the shared demo password. Or choose *Sign up* to make your own account with a name, a Gmail address and a password.
 2. **Home** shows your newest suggestions, friend requests and notifications.
 3. **Suggestions** lists people you may know, best match first. The number is how many friends you share. Tap *Add* to send a friend request, or *Dismiss* to hide someone, which also cancels a request you sent them (you can undo the dismissal, and find them later under *Dismissed*).
 4. **Why suggested?** Tap a suggestion to see the friends you share and the path that links you.
@@ -72,7 +72,7 @@ To put the demo data back to the start, run `.venv\Scripts\python -m src.reset_d
 
 | Method | Path | Screen | Notes |
 | --- | --- | --- | --- |
-| POST | `/auth/signup` | 02 | `{name, email, password}`; 409 if the email exists |
+| POST | `/auth/signup` | 02 | `{name, email, password}`; 400 if the email is not `@gmail.com`; 409 if the email exists |
 | POST | `/auth/login` | 03 | `{email, password}`; 401 "Wrong email or password" |
 | GET / PUT | `/users/{id}` | 14 | profile `{name, bio, email}`; never returns the password hash |
 | PUT / GET / DELETE | `/users/{id}/photo` | 14 | JPEG or PNG data URL, at most 300 KB |
