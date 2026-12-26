@@ -200,11 +200,15 @@ def read_all(user_id:int):
 
 _DUMMY_HASH = hash_password("fixed-dummy-password")
 
+# Sign up and a changed profile email must use Gmail. Log in has no such rule,
+# so the demo users (@example.com) and older accounts keep working.
+_GMAIL = re.compile(r"[a-z0-9._%+-]+@gmail\.com", re.IGNORECASE)
+
 @app.post("/auth/signup", status_code=201)
 def signup(body: SignupBody):
     name, email = body.name.strip(), body.email.strip()
     if not name or len(name) > 200: raise HTTPException(400, "Name must be nonblank and at most 200 characters")
-    if len(email) > 254 or "@" not in email or not all(email.split("@", 1)): raise HTTPException(400, "Enter a valid email address")
+    if len(email) > 254 or not _GMAIL.fullmatch(email): raise HTTPException(400, "Use a Gmail address, like you@gmail.com")
     if not 8 <= len(body.password) <= 128: raise HTTPException(400, "Password must be between 8 and 128 characters")
     try: return database.create_account(name, email, hash_password(body.password))
     except database.EmailTakenError: raise HTTPException(409, "That email already has an account")
@@ -494,8 +498,13 @@ def get_dismissed(user_id: int = Query(gt=0)):
 @app.put("/users/{user_id}")
 def update_user_profile(user_id: int = Path(gt=0), body: ProfileBody = ...):
     try:
-        if body.email is not None and (len(body.email.strip()) > 254 or "@" not in body.email or not all(body.email.strip().split("@", 1))):
-            raise HTTPException(400, "Enter a valid email address")
+        if body.email is not None and (len(body.email.strip()) > 254 or not _GMAIL.fullmatch(body.email.strip())):
+            # The form sends the email with every save, so an account that already
+            # has another address may keep it, but not change to a new one.
+            current = database.get_user(user_id)
+            if current is None: raise HTTPException(404, "User not found")
+            if body.email.strip().lower() != (current["email"] or "").lower() or not body.email.strip():
+                raise HTTPException(400, "Use a Gmail address, like you@gmail.com")
         if not database.update_profile(user_id, body.name, body.bio, body.email, "bio" in body.model_fields_set):
             raise HTTPException(status_code=404, detail="User not found")
         return database.get_user(user_id)

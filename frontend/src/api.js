@@ -61,6 +61,11 @@ function sendJson(path, method, data) {
 }
 
 // Accounts (screens 02, 03)
+// Same rule as the API: sign up and a changed profile email must use Gmail.
+export function isGmail(email) {
+  return /^[a-z0-9._%+-]+@gmail\.com$/i.test(email);
+}
+
 export function signup(name, email, password) {
   return sendJson("/auth/signup", "POST", { name, email, password });
 }

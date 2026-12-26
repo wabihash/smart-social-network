@@ -129,10 +129,10 @@ test('16 Load data shows the cleaning report before logging in', async () => {
   assertInOrder(await textOf('.ss-skipped'), ['duplicate friendship']);
 });
 
-test('01 to 03 sign up, duplicate email, wrong password, log out and log in', async () => {
+test('01 to 03 sign up, Gmail only, duplicate email, wrong password, log out and log in', async () => {
   await open('01');
   await page.click('text=Get started');
-  const email = `e2e.${Date.now()}@example.com`;
+  const email = `e2e.${Date.now()}@gmail.com`;
   await page.fill('input[autocomplete=name]', 'Test Student');
   await page.fill('input[type=email]', email);
   await page.fill('input[type=password]', 'e2e-test-pass');
@@ -145,9 +145,13 @@ test('01 to 03 sign up, duplicate email, wrong password, log out and log in', as
 
   await open('02');
   await page.fill('input[autocomplete=name]', 'Someone Else');
-  await page.fill('input[type=email]', 'ABEL@example.com');
+  await page.fill('input[type=email]', 'someone@example.com');
   await page.fill('input[type=password]', 'another-pass');
   await page.click('button[type=submit]');
+  assertInOrder(await textOf('.ss-message'), ['Use a Gmail address']);
+  await page.fill('input[type=email]', email.toUpperCase());
+  await page.click('button[type=submit]');
+  await page.locator('.ss-message', { hasText: 'already' }).waitFor();
   assertInOrder(await textOf('.ss-message'), ['already has an account']);
 
   await open('03');
@@ -174,6 +178,10 @@ test('14 and 15 edit the bio and upload a photo that shows on Home', async () =>
   await page.fill('textarea', 'Product designer in Addis Ababa.');
   await page.click('text=Save changes');
   assert.match(await textOf('.ss-message-ok'), /Saved/);
+  // Abel keeps the @example.com address, but cannot change to another non-Gmail one.
+  await page.fill('input[type=email]', 'abel@yahoo.com');
+  await page.click('text=Save changes');
+  await page.waitForSelector('text=Use a Gmail address');
   // A tiny PNG made on the fly, so the test needs no picture file.
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   await page.setInputFiles('input[type=file]', { name: 'me.png', mimeType: 'image/png', buffer: png });

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { login, signup } from '../api.js';
+import { isGmail, login, signup } from '../api.js';
 import { BackHeader, Message, Shell, go } from '../components/Layout.jsx';
 import { bfsLayers } from '../lib/helpers.js';
 
@@ -93,6 +93,7 @@ function AuthForm({ mode, onSignedIn }) {
     event.preventDefault();
     setError('');
     if (isSignup && !name.trim()) return setError('Enter your full name.');
+    if (isSignup && !isGmail(email.trim())) return setError('Use a Gmail address, like you@gmail.com.');
     if (isSignup && password.length < 8) return setError('Password must be at least 8 characters.');
     setBusy(true);
     try {
@@ -120,7 +121,7 @@ function AuthForm({ mode, onSignedIn }) {
             </label>
           )}
           <label>Email
-            <input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" required />
+            <input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" placeholder="you@gmail.com" required />
           </label>
           <label>Password
             <input type="password" value={password} onChange={e => setPassword(e.target.value)}
